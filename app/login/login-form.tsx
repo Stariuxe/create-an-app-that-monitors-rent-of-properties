@@ -1,9 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type LoginFormProps = { initialMode?: "signin" | "signup" };
+
+function authErrorMessage(code: string | null) {
+  if (code === "auth_callback") {
+    return "We could not verify your sign-in session. Please try again. If you just created your account, check whether email confirmation is still required.";
+  }
+  if (code === "confirmation") {
+    return "That confirmation link is invalid or has expired. Request a fresh link and try again.";
+  }
+  return "";
+}
 
 export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
@@ -14,6 +24,15 @@ export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error" | "info">("info");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const errorMessage = authErrorMessage(params.get("error"));
+    if (errorMessage) {
+      setMessageType("error");
+      setMessage(errorMessage);
+    }
+  }, []);
 
   function feedback(type: "success" | "error" | "info", text: string) {
     setMessageType(type);
@@ -42,20 +61,34 @@ export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
         if (error) throw error;
         if (data.session) {
           feedback("success", "Your account is ready. Opening your landlord workspace…");
-          window.location.replace("/auth/complete");
+          window.location.assign("/auth/complete");
           return;
         }
         feedback("info", "Your account has been created. Check your email and confirm your address to securely activate your workspace, then sign in here. If you do not see the email, check your spam folder.");
         return;
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
       if (error) throw error;
+
+      // A successful response without a session cannot complete a password
+      // sign-in. Keep the user on this page and explain the next step.
+      if (!data.session) {
+        feedback("error", "Supabase did not return an active session. Your email may still need confirmation, or additional account verification may be required.");
+        return;
+      }
+
+      const { data: storedSession, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !storedSession.session) {
+        feedback("error", "Your sign-in was accepted, but the browser could not retain the secure session. Please enable cookies for this site and try again.");
+        return;
+      }
+
       feedback("success", "Signed in. Opening your landlord workspace…");
-      window.location.replace("/auth/complete");
+      window.location.assign("/auth/complete");
     } catch (error) {
       feedback("error", error instanceof Error ? error.message : "We could not complete that request. Please try again.");
     } finally {
