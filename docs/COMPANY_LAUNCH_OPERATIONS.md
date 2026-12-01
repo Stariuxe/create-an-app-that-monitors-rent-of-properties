@@ -1,35 +1,48 @@
 # PropertyOS AI — Company Launch Operations Pack
 
-**Parent enterprise:** Stariuxe Enterprises  
+**Parent enterprise / initial operating identity:** Stariuxe Enterprises  
 **Product:** PropertyOS AI — Kenya-first rental property operations software  
+**Pilot model:** Invitation-only, with each landlord manually approved  
+**Pricing decision:** Undecided; no public price, paid conversion or billing promise until approved  
 **Document status:** Internal working document; not legal advice or evidence of completed registrations  
 **Release posture:** Controlled landlord pilot only after all pilot gates pass  
 **Production policy:** No production deployment, live payment activation, customer-data import, paid advertising, or public launch without the required separate approval.
 
-## 1. Company identity and claims control
+## 1. Confirmed business decisions
 
-- Use **PropertyOS AI** as the product/brand name.
-- Describe it as operated under **Stariuxe Enterprises** only to the extent that this accurately reflects the current operating arrangement.
+The owner has selected the following launch direction:
+
+- **Operating identity:** Stariuxe Enterprises will be the initial operating identity for PropertyOS AI.
+- **Pilot access:** Invitation-only. The business will identify and manually approve a small first cohort of landlords. This is not permission to create accounts or collect customer information before the pilot gate passes.
+- **Pricing:** Undecided. Keep pricing unpublished and do not charge, advertise a price, activate subscriptions or promise a free-to-paid conversion schedule until the owner approves a pricing model after reviewing pilot feedback and operating costs.
+
+**Legal-entity safeguard:** The selection of Stariuxe Enterprises as the operating identity does not establish its legal form or automatically prove that it is the correct contracting party. Before signing contracts, issuing invoices, processing personal data or accepting money, confirm its legal status, registered details and tax position with the appropriate Kenyan authorities/advisers. Do not describe PropertyOS AI Limited as incorporated unless its BRS certificate confirms that fact. Keep the contracting party, invoice issuer, data-controller/processor identity, support contact and registered address consistent across all customer-facing documents.
+
+## 2. Company identity and claims control
+
+- Use **PropertyOS AI** as the product/brand name, operated under the **Stariuxe Enterprises** identity as selected by the owner, subject to the legal-entity verification above.
 - Do not describe **PropertyOS AI Limited** as an incorporated company until the Business Registration Service certificate confirms the approved legal name and incorporation.
-- Keep the legal contracting party, invoice issuer, data controller/processor identity, customer support contact, and registered address consistent across the website, contracts, privacy notice, invoices and payment instructions.
 - Do not claim that M-Pesa collection, automated reminders, AI insights, customer counts, testimonials, certifications or security guarantees are live unless independently verified.
 - Do not describe landlord rent recorded in customer workspaces as PropertyOS subscription revenue.
+- Keep pricing unpublished while the pricing decision remains undecided.
 
-## 2. Launch stages and non-negotiable gates
+## 3. Launch stages and non-negotiable gates
 
 ### Stage A — Internal readiness (no customer personal data)
 
 Complete the following before inviting pilot landlords:
 
-- [ ] Confirm the operating/legal entity and approved trading names.
+- [ ] Confirm Stariuxe Enterprises' legal form, registered details and authority to operate/contract.
+- [ ] Confirm whether PropertyOS AI Limited has separately been incorporated; do not assume it has.
 - [ ] Confirm ownership and access to the domain, GitHub repository, Vercel project and Supabase project.
 - [ ] Name a technical owner, privacy contact, customer-support owner and incident decision-maker.
 - [ ] Complete the security, privacy, support, backup/restore and incident runbooks.
 - [ ] Verify production routes and monitoring without creating accounts or submitting customer information.
 - [ ] Use synthetic test data only in isolated test environments.
 - [ ] Establish a change log and approval record for every production change.
+- [ ] Prepare a small invitation-only pilot cohort plan, invitation wording and manual approval process; do not send invitations until pilot approval.
 
-### Stage B — Controlled landlord pilot
+### Stage B — Invitation-only controlled landlord pilot
 
 The pilot gate is **not passed** until every item below is evidenced against the exact release candidate and production deployment:
 
@@ -44,8 +57,9 @@ The pilot gate is **not passed** until every item below is evidenced against the
 - [ ] Applicable ODPC registration or exemption position is documented before personal data is processed.
 - [ ] Support, complaint, incident escalation, data correction/deletion and pilot exit processes are ready.
 - [ ] A named human owner signs the pilot acceptance record.
+- [ ] Each pilot landlord is manually approved and receives clear scope, limitations, support and privacy information.
 
-A successful homepage response or build alone never satisfies this gate.
+A successful homepage response or build alone never satisfies this gate. Invitation-only does not waive privacy, security or data-protection obligations.
 
 ### Stage C — Live rent collection (separate approval)
 
@@ -64,7 +78,7 @@ Do not activate live rent collection until all of the following are complete:
 
 Sandbox success is not permission to process live funds.
 
-## 3. Current known technical blockers (baseline 1 December 2026)
+## 4. Current known technical blockers (baseline 1 December 2026)
 
 These are observations from the connected project review and must be refreshed before acting:
 
@@ -79,17 +93,21 @@ These are observations from the connected project review and must be refreshed b
 
 Do not automatically merge these PRs. Review each diff, exact head SHA, CI, preview and security evidence independently.
 
-## 4. Customer onboarding and support operating procedure
+## 5. Invitation-only pilot onboarding and customer support
 
-### Before accepting a pilot landlord
+### Pilot admission
 
-- Confirm the landlord is invited/approved for the pilot.
-- Explain the pilot scope, supported workflows, limitations and support hours.
+- Start with a deliberately small cohort. The owner has not yet approved a numeric cohort size; do not invent one.
+- Build the candidate list through the owner's own lawful contacts and referrals; do not scrape or purchase personal data.
+- Manually approve each landlord against a simple documented suitability and support-capacity check.
+- Explain the pilot scope, supported workflows, limitations, support hours, data use and that pricing remains undecided.
+- Do not promise that the pilot is permanently free or that future prices are fixed.
 - Use a dedicated test/demo workspace first.
 - Do not ask for national ID/passport numbers or documents unless a separately approved legal/security requirement is established.
 - Collect only the minimum information necessary for the agreed workflow.
 - Explain that payment instructions shown in the product are not proof of payment.
 - Do not ask customers to send passwords, OTPs, API keys, bank credentials or full payment-card details to support.
+- Do not invite landlords until the controlled-pilot gate is formally passed and the owner approves commencement.
 
 ### Support intake
 
@@ -103,7 +121,7 @@ Severity:
 
 Never promise a resolution time until the technical owner confirms it.
 
-## 5. Security, privacy and incident response
+## 6. Security, privacy and incident response
 
 - Enforce least privilege for GitHub, Vercel, Supabase and domain access; use individual accounts and MFA where available.
 - Keep Supabase secret/service-role credentials, Daraja credentials, Turnstile secret and AI provider credentials server-side only. Never put secrets in browser bundles, source code, tickets, screenshots or logs.
@@ -115,12 +133,12 @@ Never promise a resolution time until the technical owner confirms it.
 - Maintain a data inventory, processing-purpose register, processor/subprocessor list, access register and data-breach response procedure.
 - On suspected breach: preserve evidence, restrict affected access through an approved incident action, notify the incident owner and privacy lead, assess scope and legal notification duties, communicate through approved channels, document decisions and complete remediation. Do not make unsupported claims that no data was affected.
 
-## 6. Kenya company, tax and data-protection administration
+## 7. Kenya company, tax and data-protection administration
 
 The following are owner/legal/accounting actions; this document does not claim they are complete:
 
+- [ ] Confirm Stariuxe Enterprises' legal form, registered name/details, ownership and authority to contract and operate the service.
 - [ ] Confirm whether PropertyOS AI Limited has been incorporated. Obtain and verify the BRS certificate, official company search/director-shareholder details and approved legal name. If not incorporated, use accurate current legal-party wording and do not imply limited-company status.
-- [ ] Confirm Stariuxe Enterprises' legal form and whether it is the contracting entity or simply the parent/trading identity.
 - [ ] Confirm company and relevant director KRA PIN/tax registrations and obligations with KRA or a Kenyan tax adviser.
 - [ ] Confirm Nairobi County business permit requirements for the actual operating premises and business activity.
 - [ ] Confirm invoicing, eTIMS, VAT registration/charging, income tax, payroll and employer obligations as applicable to actual turnover, staffing and legal form.
@@ -138,31 +156,33 @@ Official references:
 - Business Registration Service information: https://www.doingbusinesskenya.go.ke/launch-your-business/
 - KRA company PIN registration: https://www.kra.go.ke/business/companies-partnerships/companies-partnerships-pin-taxes/companies-partnerships-pin-registration/
 
-## 7. Commercial readiness
+## 8. Commercial readiness and pricing decision
 
-Do not publish prices or promise paid features until approved by the business owner.
+**Pricing status: UNDECIDED — owner decision required after pilot learning.**
 
-Before paid conversion, document:
-- Customer segment and ideal first landlord profile.
-- Supported property/unit/tenant limits per plan.
-- Included support and onboarding.
-- Monthly/annual billing, taxes, cancellation, refunds and failed-payment handling.
-- Trial duration and conversion rules.
-- Service availability, data export and account closure.
-- Actual cost per active landlord/property, including hosting, database, email, payment provider, support and compliance costs.
-- A dedicated subscription ledger that separates company revenue from rent paid to landlords.
+Until the owner approves a pricing model:
+- Do not publish prices, activate subscriptions, charge pilot landlords or imply a fixed future price.
+- Do not promise the pilot is permanently free; describe it as an invitation-only evaluation with commercial terms to be agreed before any paid service.
+- Collect structured, non-sensitive feedback on value, feature usage and support effort during the pilot.
+- Estimate actual cost per active landlord/property, including hosting, database, email, payment provider, support and compliance costs.
+- Compare candidate pricing models only after understanding property/unit volumes, willingness to pay and support costs.
+- Before paid conversion, document customer segment, plan limits, included support, monthly/annual billing, taxes, cancellation, refunds, failed-payment handling, trial duration, service availability, data export and account closure.
+- Maintain a subscription ledger that separates company subscription revenue from rent paid to landlords.
 
 No ads should be published or budget committed until the landing page, offer, claims, target audience, creative, conversion tracking, budget and spend approval are all confirmed.
 
-## 8. Launch decision record
+## 9. Launch decision record
 
 Record each decision with date, release commit/deployment ID, evidence links, decision-maker and result.
 
-| Gate | Decision |
-|---|---|
-| Internal readiness | Pending evidence |
-| Controlled landlord pilot | NOT PASSED |
-| Live rent collection | NOT APPROVED |
-| Paid public launch | NOT APPROVED |
+| Decision | Owner selection | Status |
+|---|---|---|
+| Initial operating identity | Stariuxe Enterprises | Selected; legal form/contracting authority to verify |
+| Pilot access model | Invitation-only, manually approved | Selected; do not invite until pilot gate passes |
+| Pricing | Undecided | No prices or paid conversion authorised |
+| Internal readiness | — | Pending evidence |
+| Controlled landlord pilot | — | NOT PASSED |
+| Live rent collection | — | NOT APPROVED |
+| Paid public launch | — | NOT APPROVED |
 
 **Final rule:** If a requirement is not tested or supported by evidence, label it NOT VERIFIED. Do not turn an assumption into a PASS. No production deployment, live payment activation, customer-data import, PR merge or paid spend is authorised by this document.
