@@ -64,7 +64,7 @@ export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
           window.location.assign("/auth/complete");
           return;
         }
-        feedback("info", "Your account has been created. Check your email and confirm your address to securely activate your workspace, then sign in here. If you do not see the email, check your spam folder.");
+        feedback("info", "Your account has been created. Check your email and confirm your address. Once confirmed, we will automatically open your workspace. If you are not redirected, return here and sign in. If you do not see the email, check your spam folder.");
         return;
       }
 
