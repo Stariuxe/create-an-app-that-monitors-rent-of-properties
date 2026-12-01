@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { signOut } from "@/app/dashboard/actions";
 
 const money = (value: number) =>
   new Intl.NumberFormat("en-KE", { style: "currency", currency: "KES", maximumFractionDigits: 0 }).format(value);
@@ -26,7 +27,7 @@ export default async function TenantPortalPage() {
   if (!tenants?.length) {
     return <main style={{ minHeight: "100vh", padding: 32, background: "#f3f5ef", color: "#183b32" }}>
       <h1>Your tenant portal</h1><p>Your account is signed in, but it has not yet been linked to a tenant record. Please ask your landlord to connect your account.</p>
-      <form action="/auth/signout" method="post"><button type="submit">Sign out</button></form>
+      <form action={signOut}><button type="submit">Sign out</button></form>
     </main>;
   }
 
@@ -62,7 +63,7 @@ export default async function TenantPortalPage() {
   return <main style={{ minHeight: "100vh", padding: "28px 5%", background: "linear-gradient(135deg,#f3f5ef,#e9eee8 55%,#f4f3ed)", color: "#183b32" }}>
     <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16, padding: 18, background: "rgba(255,255,255,.8)", borderRadius: 14 }}>
       <div><strong style={{ fontSize: 20 }}>PropertyOS AI</strong><div style={{ fontSize: 12, color: "#687573" }}>TENANT PORTAL</div></div>
-      <form action="/auth/signout" method="post"><button type="submit" style={{ padding: "10px 14px", borderRadius: 6, border: "1px solid #cfd9d0", background: "white", color: "#183b32" }}>Sign out</button></form>
+      <form action={signOut}><button type="submit" style={{ padding: "10px 14px", borderRadius: 6, border: "1px solid #cfd9d0", background: "white", color: "#183b32" }}>Sign out</button></form>
     </header>
     <section style={{ maxWidth: 1100, margin: "36px auto" }}>
       <p style={{ letterSpacing: 2, fontSize: 11, color: "#638a7e" }}>YOUR RENTAL HOME</p>
