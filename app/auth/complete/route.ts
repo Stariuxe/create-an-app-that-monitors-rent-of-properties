@@ -48,6 +48,24 @@ export async function GET(request: NextRequest) {
       return redirectNoStore(request, "/dashboard?error=permission");
     }
 
+    // Some existing tenant accounts are linked directly on the tenant record
+    // without an organization_members row. Detect that relationship before
+    // treating a new account as a landlord and creating a new workspace.
+    const { data: tenantRecords, error: tenantLookupError } = await supabase
+      .from("tenants")
+      .select("id")
+      .eq("auth_user_id", user.id)
+      .limit(1);
+
+    if (tenantLookupError) {
+      console.error("PropertyOS tenant account lookup failed:", tenantLookupError.code);
+      return redirectNoStore(request, "/dashboard?error=membership");
+    }
+
+    if (tenantRecords?.length) {
+      return redirectNoStore(request, "/tenant-portal");
+    }
+
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("full_name")
