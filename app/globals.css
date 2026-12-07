@@ -173,3 +173,30 @@ input,select,textarea,button{color-scheme:light}
  .workspace-page-content table{display:block;overflow-x:auto;white-space:nowrap}
 }
 @media(prefers-reduced-motion:reduce){.workspace-page-content button{transition:none!important}.workspace-page-content button:hover{transform:none!important}}
+
+
+/* Access and rendering performance refinements */
+.workspace-nav-link{min-width:44px;min-height:44px;touch-action:manipulation}
+.workspace-page-content article,
+.workspace-page-content .card,
+.workspace-page-content [class*="card"],
+.workspace-page-content [class*="panel"],
+.workspace-page-content [class*="section-card"]{
+  -webkit-backdrop-filter:blur(8px) saturate(120%);
+  backdrop-filter:blur(8px) saturate(120%);
+  box-shadow:0 10px 26px rgba(3,19,15,.12),inset 0 1px 0 rgba(255,255,255,.72)!important;
+}
+@media(max-width:600px){
+  .workspace-page-content article,
+  .workspace-page-content .card,
+  .workspace-page-content [class*="card"],
+  .workspace-page-content [class*="panel"],
+  .workspace-page-content [class*="section-card"]{
+    -webkit-backdrop-filter:blur(5px) saturate(115%);
+    backdrop-filter:blur(5px) saturate(115%);
+  }
+}
+main#top>section:not(.hero){
+  content-visibility:auto;
+  contain-intrinsic-size:auto 700px;
+}

@@ -25,7 +25,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="workspace-side-label">WORKSPACE</div>
         <nav className="workspace-side-nav" aria-label="Main workspace">
           {sections.map((item, index) => (
-            <Link key={item.href} href={item.href} className={index === 0 ? "workspace-nav-link workspace-nav-primary" : "workspace-nav-link"}>
+            <Link key={item.href} href={item.href} className={index === 0 ? "workspace-nav-link workspace-nav-primary" : "workspace-nav-link"} aria-label={item.label} title={item.label}>
               <span className="workspace-nav-icon" aria-hidden="true">{item.icon}</span>
               <span>{item.label}</span>
             </Link>

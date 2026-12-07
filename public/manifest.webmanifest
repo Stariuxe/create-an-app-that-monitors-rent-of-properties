@@ -11,6 +11,52 @@
   "theme_color": "#102724",
   "orientation": "any",
   "icons": [
-    { "src": "/brand/propertyos-app-icon.webp", "sizes": "512x512", "type": "image/webp", "purpose": "any maskable" }
+    {
+      "src": "/brand/propertyos-app-icon.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open workspace",
+      "short_name": "Workspace",
+      "description": "Go to your secure PropertyOS workspace.",
+      "url": "/dashboard/operations",
+      "icons": [
+        {
+          "src": "/brand/propertyos-app-icon.webp",
+          "sizes": "512x512",
+          "type": "image/webp"
+        }
+      ]
+    },
+    {
+      "name": "Sign in",
+      "short_name": "Sign in",
+      "description": "Sign in to PropertyOS AI.",
+      "url": "/login",
+      "icons": [
+        {
+          "src": "/brand/propertyos-app-icon.webp",
+          "sizes": "512x512",
+          "type": "image/webp"
+        }
+      ]
+    },
+    {
+      "name": "Create account",
+      "short_name": "Sign up",
+      "description": "Create your PropertyOS AI account.",
+      "url": "/signup",
+      "icons": [
+        {
+          "src": "/brand/propertyos-app-icon.webp",
+          "sizes": "512x512",
+          "type": "image/webp"
+        }
+      ]
+    }
   ]
 }
