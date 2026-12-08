@@ -33,7 +33,7 @@ export async function reportRentPayment(formData: FormData) {
   const organizationIds = [...new Set(tenants.map((tenant) => tenant.organization_id))];
   const { data: leases, error: leaseError } = await supabase
     .from("leases")
-    .select("id,organization_id")
+    .select("id,organization_id,tenant_id")
     .in("tenant_id", tenantIds)
     .in("organization_id", organizationIds)
     .eq("status", "active");
@@ -63,7 +63,8 @@ export async function reportRentPayment(formData: FormData) {
   const remaining = Number(charge.amount) - Number(charge.amount_paid) - alreadyPending;
   if (amount > remaining + 0.00001) redirect("/tenant-portal?error=payment_amount");
 
-  const tenant = tenants.find((item) => item.organization_id === charge.organization_id);
+  const matchingLease = leases.find((item) => item.id === charge.lease_id);
+  const tenant = tenants.find((item) => item.id === matchingLease?.tenant_id);
   if (!tenant) redirect("/tenant-portal?error=payment_charge");
 
   const { error: insertError } = await supabase.from("payments").insert({
