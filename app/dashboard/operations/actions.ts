@@ -93,7 +93,7 @@ export async function inviteTenant(f: FormData) {
 
   const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email, {
     data: { full_name: tenant.full_name },
-    redirectTo: "https://propertyosai.cc.cd/auth/confirm?next=%2Ftenant-portal",
+    redirectTo: "https://propertyosai.cc.cd/auth/callback?next=%2Ftenant-portal",
   });
 
   if (invitationError || !invitation.user) {
