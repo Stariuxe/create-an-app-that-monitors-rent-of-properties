@@ -91,19 +91,73 @@ export async function inviteTenant(f: FormData) {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
 
-  const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: { full_name: tenant.full_name },
-    redirectTo: "https://propertyosai.cc.cd/auth/callback?next=%2Ftenant-portal",
+  // Reuse an already-verified account on retry. This makes invitation linking
+  // recoverable if the email was sent but the tenant-row update previously failed.
+  const { data: existingUsers, error: usersError } = await admin.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
   });
+  if (usersError) {
+    console.error("PropertyOS existing tenant account lookup failed:", usersError.code);
+    redirect("/dashboard/operations?error=invite_lookup");
+  }
 
-  if (invitationError || !invitation.user) {
-    console.error("PropertyOS tenant invitation failed:", invitationError?.code ?? "empty_user");
+  let invitedUser = existingUsers.users.find(
+    (candidate) => String(candidate.email ?? "").trim().toLowerCase() === email
+  );
+
+  if (invitedUser && !invitedUser.email_confirmed_at) {
+    // Do not attach an unverified pre-existing account to a tenant record.
     redirect("/dashboard/operations?error=invite_existing");
+  }
+
+  if (!invitedUser) {
+    const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email, {
+      data: { full_name: tenant.full_name },
+      redirectTo: "https://propertyosai.cc.cd/auth/callback?next=%2Ftenant-portal",
+    });
+
+    if (invitationError || !invitation.user) {
+      // A concurrent retry may have created the account between listUsers and
+      // inviteUserByEmail. Re-read once and only recover a verified exact match.
+      const { data: retryUsers, error: retryLookupError } = await admin.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      invitedUser = retryLookupError
+        ? undefined
+        : retryUsers.users.find(
+            (candidate) =>
+              String(candidate.email ?? "").trim().toLowerCase() === email &&
+              Boolean(candidate.email_confirmed_at)
+          );
+
+      if (!invitedUser) {
+        console.error("PropertyOS tenant invitation failed:", invitationError?.code ?? "empty_user");
+        redirect("/dashboard/operations?error=invite_existing");
+      }
+    } else {
+      invitedUser = invitation.user;
+    }
+  }
+
+  // Never attach an Auth identity already associated with a different tenant.
+  const { data: otherTenant, error: ownershipError } = await admin
+    .from("tenants")
+    .select("id")
+    .eq("auth_user_id", invitedUser.id)
+    .neq("id", tenantId)
+    .limit(1)
+    .maybeSingle();
+
+  if (ownershipError || otherTenant) {
+    console.error("PropertyOS tenant invitation ownership check failed:", ownershipError?.code ?? "identity_in_use");
+    redirect("/dashboard/operations?error=invite_link");
   }
 
   const { data: linkedTenant, error: linkError } = await admin
     .from("tenants")
-    .update({ auth_user_id: invitation.user.id })
+    .update({ auth_user_id: invitedUser.id })
     .eq("id", tenantId)
     .eq("organization_id", organization_id)
     .is("auth_user_id", null)
@@ -111,8 +165,18 @@ export async function inviteTenant(f: FormData) {
     .maybeSingle();
 
   if (linkError || !linkedTenant) {
-    console.error("PropertyOS tenant invitation link failed:", linkError?.code ?? "no_unlinked_row");
-    redirect("/dashboard/operations?error=invite_link");
+    // A concurrent request may already have linked this exact account.
+    const { data: currentTenant, error: recoveryError } = await admin
+      .from("tenants")
+      .select("auth_user_id")
+      .eq("id", tenantId)
+      .eq("organization_id", organization_id)
+      .maybeSingle();
+
+    if (recoveryError || currentTenant?.auth_user_id !== invitedUser.id) {
+      console.error("PropertyOS tenant invitation link failed:", linkError?.code ?? "no_unlinked_row");
+      redirect("/dashboard/operations?error=invite_link");
+    }
   }
 
   revalidatePath("/dashboard/operations");
