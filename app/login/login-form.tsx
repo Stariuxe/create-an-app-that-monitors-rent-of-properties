@@ -12,6 +12,15 @@ function authErrorMessage(code: string | null) {
   if (code === "confirmation") {
     return "That confirmation link is invalid or has expired. Request a fresh link and try again.";
   }
+  if (code === "tenant_link_ambiguous") {
+    return "This email matches more than one tenant record. Ask your property manager to review the records before signing in.";
+  }
+  if (code === "tenant_link_conflict") {
+    return "This tenant record is already linked to another account. Contact your property manager to verify the account.";
+  }
+  if (code === "tenant_link_unavailable") {
+    return "We could not verify your tenant account link. Please try again or contact your property manager.";
+  }
   return "";
 }
 
