@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type LoginFormProps = { initialMode?: "signin" | "signup" };
+type LoginFormProps = { initialMode?: "signin" | "signup"; allowSignup?: boolean };
 
 function authErrorMessage(code: string | null) {
   if (code === "auth_callback") {
@@ -12,11 +12,20 @@ function authErrorMessage(code: string | null) {
   if (code === "confirmation") {
     return "That confirmation link is invalid or has expired. Request a fresh link and try again.";
   }
+  if (code === "tenant_link_ambiguous") {
+    return "This email matches more than one tenant record. Ask your property manager to review the records before signing in.";
+  }
+  if (code === "tenant_link_conflict") {
+    return "This tenant record is already linked to another account. Contact your property manager to verify the account.";
+  }
+  if (code === "tenant_link_unavailable") {
+    return "We could not verify your tenant account link. Please try again or contact your property manager.";
+  }
   return "";
 }
 
-export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
-  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+export default function LoginForm({ initialMode = "signin", allowSignup = false }: LoginFormProps) {
+  const [mode, setMode] = useState<"signin" | "signup">(allowSignup ? initialMode : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -42,6 +51,10 @@ export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (mode === "signup" && !allowSignup) {
+      feedback("error", "PropertyOS AI is currently invitation-only. Use the secure invitation link provided by your property manager.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -64,7 +77,7 @@ export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
           window.location.assign("/auth/complete");
           return;
         }
-        feedback("info", "Your account has been created. Check your email and confirm your address. Once confirmed, we will automatically open your workspace. If you are not redirected, return here and sign in. If you do not see the email, check your spam folder.");
+        feedback("info", "Your account has been created. Check your email and confirm your address. Once confirmed, return here and sign in.");
         return;
       }
 
@@ -74,8 +87,6 @@ export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
       });
       if (error) throw error;
 
-      // A successful response without a session cannot complete a password
-      // sign-in. Keep the user on this page and explain the next step.
       if (!data.session) {
         feedback("error", "Supabase did not return an active session. Your email may still need confirmation, or additional account verification may be required.");
         return;
@@ -87,7 +98,7 @@ export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
         return;
       }
 
-      feedback("success", "Signed in. Opening your landlord workspace…");
+      feedback("success", "Signed in. Opening your workspace…");
       window.location.assign("/auth/complete");
     } catch (error) {
       feedback("error", error instanceof Error ? error.message : "We could not complete that request. Please try again.");
@@ -123,10 +134,10 @@ export default function LoginForm({ initialMode = "signin" }: LoginFormProps) {
 
   return (
     <form onSubmit={submit} aria-busy={busy}>
-      <div style={{ display: "flex", gap: 8, marginBottom: 22 }}>
+      {allowSignup && <div style={{ display: "flex", gap: 8, marginBottom: 22 }}>
         <button type="button" onClick={() => { setMode("signin"); setMessage(""); }} style={{ flex: 1, padding: 11, border: 0, borderRadius: 6, background: mode === "signin" ? "#183b32" : "#e2e7df", color: mode === "signin" ? "#fff" : "#183b32" }}>Sign in</button>
         <button type="button" onClick={() => { setMode("signup"); setMessage(""); }} style={{ flex: 1, padding: 11, border: 0, borderRadius: 6, background: mode === "signup" ? "#183b32" : "#e2e7df", color: mode === "signup" ? "#fff" : "#183b32" }}>Create account</button>
-      </div>
+      </div>}
       {mode === "signup" && <><label htmlFor="fullName" style={{ fontSize: 12, color: "#53665c" }}>Full name</label><input id="fullName" autoComplete="name" required value={fullName} onChange={e => setFullName(e.target.value)} style={field} /></>}
       <label htmlFor="email" style={{ fontSize: 12, color: "#53665c" }}>Email address</label>
       <input id="email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} style={field} />

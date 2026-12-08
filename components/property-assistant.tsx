@@ -9,17 +9,19 @@ const starters = [
   "How do I add a tenant and lease?",
   "How do I record or test rent payments?",
   "Where can I see rent arrears?",
+  "How can a tenant report a payment?",
+  "How do I request a repair?",
 ];
 
 function MessageText({ content }: { content: string }) {
-  const parts = content.split(/(\/dashboard\/operations|\/dashboard|\/login)/g);
+  const parts = content.split(/(\/dashboard\/operations|\/dashboard\/portfolio|\/dashboard\/wellbeing|\/tenant-portal|\/forgot-password|\/dashboard|\/login)/g);
   return <>{parts.map((part, index) => part.startsWith("/") ? <a key={index} href={part} style={{color:"#a7d9c4",textDecoration:"underline"}}>{part}</a> : <span key={index}>{part}</span>)}</>;
 }
 
 export default function PropertyAssistant() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", content: "Hello! I'm the PropertyOS AI guide. I can help you find your way around, set up a property, add tenants and leases, and understand rent collection. What would you like to do?" },
+    { role: "assistant", content: "Hello! I'm the PropertyOS help guide. I can show you how to set up a property, manage tenants and leases, report rent payments, and request maintenance. What would you like to do?" },
   ]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
