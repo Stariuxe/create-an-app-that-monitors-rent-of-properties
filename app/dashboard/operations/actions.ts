@@ -76,7 +76,7 @@ export async function inviteTenant(f: FormData) {
   if (tenant.auth_user_id) redirect("/dashboard/operations?error=invite_linked");
 
   const email = String(tenant.email ?? "").trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     redirect("/dashboard/operations?error=invite_email");
   }
 
