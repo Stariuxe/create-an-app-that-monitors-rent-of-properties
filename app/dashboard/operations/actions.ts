@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
 
 async function workspace(formData: FormData) {
   const requestedOrganizationId = String(formData.get("organization_id") ?? "").trim();
@@ -23,7 +24,7 @@ async function workspace(formData: FormData) {
     ?? (memberships.length === 1 ? memberships[0] : null);
   if (!member) redirect("/dashboard/operations?error=access");
 
-  return { supabase, organization_id: member.organization_id };
+  return { supabase, organization_id: member.organization_id, role: member.role };
 }
 export async function addProperty(f: FormData) {
   const {supabase,organization_id}=await workspace(f);
@@ -55,6 +56,68 @@ export async function addTenant(f: FormData) {
   revalidatePath("/dashboard/operations");
   redirect("/dashboard/operations?success=tenant");
 }
+export async function inviteTenant(f: FormData) {
+  const { supabase, organization_id, role } = await workspace(f);
+  if (!["landlord", "property_manager"].includes(role)) {
+    redirect("/dashboard/operations?error=invite_access");
+  }
+
+  const tenantId = String(f.get("tenant_id") ?? "").trim();
+  if (!tenantId) redirect("/dashboard/operations?error=invite_email");
+
+  const { data: tenant, error: tenantError } = await supabase
+    .from("tenants")
+    .select("id,full_name,email,auth_user_id")
+    .eq("id", tenantId)
+    .eq("organization_id", organization_id)
+    .maybeSingle();
+
+  if (tenantError || !tenant) redirect("/dashboard/operations?error=invite_email");
+  if (tenant.auth_user_id) redirect("/dashboard/operations?error=invite_linked");
+
+  const email = String(tenant.email ?? "").trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    redirect("/dashboard/operations?error=invite_email");
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !serviceKey) {
+    console.error("PropertyOS tenant invitation is not configured.");
+    redirect("/dashboard/operations?error=invite_config");
+  }
+
+  const admin = createSupabaseAdminClient(supabaseUrl, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+
+  const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email, {
+    data: { full_name: tenant.full_name },
+  });
+
+  if (invitationError || !invitation.user) {
+    console.error("PropertyOS tenant invitation failed:", invitationError?.code ?? "empty_user");
+    redirect("/dashboard/operations?error=invite_existing");
+  }
+
+  const { data: linkedTenant, error: linkError } = await admin
+    .from("tenants")
+    .update({ auth_user_id: invitation.user.id })
+    .eq("id", tenantId)
+    .eq("organization_id", organization_id)
+    .is("auth_user_id", null)
+    .select("id")
+    .maybeSingle();
+
+  if (linkError || !linkedTenant) {
+    console.error("PropertyOS tenant invitation link failed:", linkError?.code ?? "no_unlinked_row");
+    redirect("/dashboard/operations?error=invite_link");
+  }
+
+  revalidatePath("/dashboard/operations");
+  redirect("/dashboard/operations?success=invite");
+}
+
 export async function addLease(f: FormData) {
   const {supabase,organization_id}=await workspace(f);
   const unit_id=String(f.get("unit_id")??"");
