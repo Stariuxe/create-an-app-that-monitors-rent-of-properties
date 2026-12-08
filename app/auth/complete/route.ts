@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
 
 /**
  * Validates the browser's cookie-backed session with Supabase before moving
@@ -64,6 +65,58 @@ export async function GET(request: NextRequest) {
 
     if (tenantRecords?.length) {
       return redirectNoStore(request, "/tenant-portal");
+    }
+
+    // Existing verified users may already have a tenant record created by
+    // their landlord. Link only one exact, unlinked email match; never guess
+    // when an email is shared across multiple tenant records.
+    const normalizedEmail = String(user.email ?? "").trim().toLowerCase();
+    if (normalizedEmail && user.email_confirmed_at) {
+      const adminUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const adminKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+      if (adminUrl && adminKey) {
+        const admin = createSupabaseAdminClient(adminUrl, adminKey, {
+          auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+        });
+        const { data: matchingTenants, error: matchingError } = await admin
+          .from("tenants")
+          .select("id,auth_user_id")
+          .eq("email", normalizedEmail)
+          .limit(2);
+
+        if (matchingError) {
+          console.error("PropertyOS verified tenant matching failed:", matchingError.code);
+          return redirectNoStore(request, "/login?error=tenant_link_unavailable");
+        }
+
+        if (matchingTenants?.length > 1) {
+          return redirectNoStore(request, "/login?error=tenant_link_ambiguous");
+        }
+
+        if (matchingTenants?.length === 1) {
+          const tenant = matchingTenants[0];
+          if (tenant.auth_user_id && tenant.auth_user_id !== user.id) {
+            return redirectNoStore(request, "/login?error=tenant_link_conflict");
+          }
+
+          if (!tenant.auth_user_id) {
+            const { data: linkedTenant, error: linkError } = await admin
+              .from("tenants")
+              .update({ auth_user_id: user.id })
+              .eq("id", tenant.id)
+              .is("auth_user_id", null)
+              .select("id")
+              .maybeSingle();
+
+            if (linkError || !linkedTenant) {
+              console.error("PropertyOS verified tenant linking failed:", linkError?.code ?? "no_unlinked_row");
+              return redirectNoStore(request, "/login?error=tenant_link_conflict");
+            }
+          }
+
+          return redirectNoStore(request, "/tenant-portal");
+        }
+      }
     }
 
     const { data: profile, error: profileError } = await supabase
