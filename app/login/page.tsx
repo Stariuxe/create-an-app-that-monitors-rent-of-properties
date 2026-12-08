@@ -7,7 +7,7 @@ export default function LoginPage() {
         <a href="/" style={{ color: "#4d907f", fontWeight: 700, fontSize: 13 }}>← PropertyOS AI</a>
         <p style={{ color: "#638a7e", fontSize: 11, letterSpacing: 2, marginTop: 32 }}>PROPERTYOS AI / ACCOUNT</p>
         <h1 style={{ fontSize: 34, lineHeight: 1.1, margin: "12px 0", color: "#132c2a" }}>Your property workspace.</h1>
-        <p style={{ color: "#687573", fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>Sign in or create your landlord account to continue.</p>
+        <p style={{ color: "#687573", fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>Sign in with the account linked to your PropertyOS invitation.</p>
         <LoginForm />
       </div>
     </main>
