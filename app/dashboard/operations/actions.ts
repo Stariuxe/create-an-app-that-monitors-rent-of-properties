@@ -112,26 +112,50 @@ export async function inviteTenant(f: FormData) {
   }
 
   if (!invitedUser) {
+    // Find an existing account on retry so a prior partial invitation can be
+  // safely recovered without sending duplicate invitations.
+  let invitedUser: { id: string; email?: string; email_confirmed_at?: string | null } | undefined;
+  for (let page = 1; page <= 20; page += 1) {
+    const { data: usersPage, error: usersError } = await admin.auth.admin.listUsers({
+      page,
+      perPage: 1000,
+    });
+    if (usersError) {
+      console.error("PropertyOS existing tenant account lookup failed:", usersError.code);
+      redirect("/dashboard/operations?error=invite_lookup");
+    }
+    invitedUser = usersPage.users.find(
+      (candidate) => String(candidate.email ?? "").trim().toLowerCase() === email
+    );
+    if (invitedUser || usersPage.users.length < 1000) break;
+  }
+
+  if (invitedUser && !invitedUser.email_confirmed_at) {
+    redirect("/dashboard/operations?error=invite_existing");
+  }
+
+  if (!invitedUser) {
     const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email, {
       data: { full_name: tenant.full_name },
       redirectTo: "https://propertyosai.cc.cd/auth/callback?next=%2Ftenant-portal",
     });
 
     if (invitationError || !invitation.user) {
-      // A concurrent retry may have created the account between listUsers and
-      // inviteUserByEmail. Re-read once and only recover a verified exact match.
-      const { data: retryUsers, error: retryLookupError } = await admin.auth.admin.listUsers({
-        page: 1,
-        perPage: 1000,
-      });
-      invitedUser = retryLookupError
-        ? undefined
-        : retryUsers.users.find(
-            (candidate) =>
-              String(candidate.email ?? "").trim().toLowerCase() === email &&
-              Boolean(candidate.email_confirmed_at)
-          );
-
+      // A concurrent retry can create the Auth user after the initial lookup.
+      // Recover only an exact, verified email match.
+      for (let page = 1; page <= 20; page += 1) {
+        const { data: usersPage, error: retryError } = await admin.auth.admin.listUsers({
+          page,
+          perPage: 1000,
+        });
+        if (retryError) break;
+        invitedUser = usersPage.users.find(
+          (candidate) =>
+            String(candidate.email ?? "").trim().toLowerCase() === email &&
+            Boolean(candidate.email_confirmed_at)
+        );
+        if (invitedUser || usersPage.users.length < 1000) break;
+      }
       if (!invitedUser) {
         console.error("PropertyOS tenant invitation failed:", invitationError?.code ?? "empty_user");
         redirect("/dashboard/operations?error=invite_existing");
@@ -141,7 +165,6 @@ export async function inviteTenant(f: FormData) {
     }
   }
 
-  // Never attach an Auth identity already associated with a different tenant.
   const { data: otherTenant, error: ownershipError } = await admin
     .from("tenants")
     .select("id")
@@ -165,7 +188,7 @@ export async function inviteTenant(f: FormData) {
     .maybeSingle();
 
   if (linkError || !linkedTenant) {
-    // A concurrent request may already have linked this exact account.
+    // If another request won the race, accept only the exact same final link.
     const { data: currentTenant, error: recoveryError } = await admin
       .from("tenants")
       .select("auth_user_id")
