@@ -29,7 +29,7 @@ export default function ForgotPasswordPage() {
       <a href="/login" style={{color:"#4d907f",fontWeight:700,fontSize:13}}>← Back to sign in</a>
       <p style={{color:"#638a7e",fontSize:11,letterSpacing:2,marginTop:32}}>PROPERTYOS AI / ACCOUNT RECOVERY</p>
       <h1 style={{fontSize:32,lineHeight:1.15,color:"#132c2a"}}>Reset your password.</h1>
-      <p style={{color:"#687573",fontSize:14,lineHeight:1.6}}>Enter the email address on your landlord account. We’ll send a secure reset link if an account matches.</p>
+      <p style={{color:"#687573",fontSize:14,lineHeight:1.6}}>Enter the email address linked to your PropertyOS account. We’ll send a secure reset link if an account matches.</p>
       <form onSubmit={submit}>
         <label htmlFor="recovery-email" style={{fontSize:12,color:"#53665c"}}>Email address</label>
         <input id="recovery-email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} style={{width:"100%",padding:13,border:"1px solid #cfd9d0",borderRadius:6,marginTop:7,marginBottom:16}}/>
