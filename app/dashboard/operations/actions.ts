@@ -91,19 +91,76 @@ export async function inviteTenant(f: FormData) {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
 
-  const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: { full_name: tenant.full_name },
-    redirectTo: "https://propertyosai.cc.cd/auth/callback?next=%2Ftenant-portal",
-  });
+  // Page through Auth users so retries can recover an already-created account.
+  let invitedUser: { id: string; email?: string; email_confirmed_at?: string | null } | undefined;
+  for (let page = 1; page <= 20; page += 1) {
+    const { data: usersPage, error: usersError } = await admin.auth.admin.listUsers({
+      page,
+      perPage: 1000,
+    });
+    if (usersError) {
+      console.error("PropertyOS existing tenant account lookup failed:", usersError.code);
+      redirect("/dashboard/operations?error=invite_lookup");
+    }
+    invitedUser = usersPage.users.find(
+      (candidate) => String(candidate.email ?? "").trim().toLowerCase() === email
+    );
+    if (invitedUser || usersPage.users.length < 1000) break;
+  }
 
-  if (invitationError || !invitation.user) {
-    console.error("PropertyOS tenant invitation failed:", invitationError?.code ?? "empty_user");
+  // An unverified account must complete its own verification; never bind it
+  // to a tenant record just because its email address matches.
+  if (invitedUser && !invitedUser.email_confirmed_at) {
     redirect("/dashboard/operations?error=invite_existing");
+  }
+
+  if (!invitedUser) {
+    const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email, {
+      data: { full_name: tenant.full_name },
+      redirectTo: "https://propertyosai.cc.cd/auth/callback?next=%2Ftenant-portal",
+    });
+
+    if (invitationError || !invitation.user) {
+      // A concurrent retry may have created the Auth user after our lookup.
+      // Recover only an exact, verified email match.
+      for (let page = 1; page <= 20; page += 1) {
+        const { data: usersPage, error: retryError } = await admin.auth.admin.listUsers({
+          page,
+          perPage: 1000,
+        });
+        if (retryError) break;
+        invitedUser = usersPage.users.find(
+          (candidate) =>
+            String(candidate.email ?? "").trim().toLowerCase() === email &&
+            Boolean(candidate.email_confirmed_at)
+        );
+        if (invitedUser || usersPage.users.length < 1000) break;
+      }
+      if (!invitedUser) {
+        console.error("PropertyOS tenant invitation failed:", invitationError?.code ?? "empty_user");
+        redirect("/dashboard/operations?error=invite_existing");
+      }
+    } else {
+      invitedUser = invitation.user;
+    }
+  }
+
+  const { data: otherTenant, error: ownershipError } = await admin
+    .from("tenants")
+    .select("id")
+    .eq("auth_user_id", invitedUser.id)
+    .neq("id", tenantId)
+    .limit(1)
+    .maybeSingle();
+
+  if (ownershipError || otherTenant) {
+    console.error("PropertyOS tenant invitation ownership check failed:", ownershipError?.code ?? "identity_in_use");
+    redirect("/dashboard/operations?error=invite_link");
   }
 
   const { data: linkedTenant, error: linkError } = await admin
     .from("tenants")
-    .update({ auth_user_id: invitation.user.id })
+    .update({ auth_user_id: invitedUser.id })
     .eq("id", tenantId)
     .eq("organization_id", organization_id)
     .is("auth_user_id", null)
@@ -111,14 +168,23 @@ export async function inviteTenant(f: FormData) {
     .maybeSingle();
 
   if (linkError || !linkedTenant) {
-    console.error("PropertyOS tenant invitation link failed:", linkError?.code ?? "no_unlinked_row");
-    redirect("/dashboard/operations?error=invite_link");
+    // If another request won the race, accept only the exact same final link.
+    const { data: currentTenant, error: recoveryError } = await admin
+      .from("tenants")
+      .select("auth_user_id")
+      .eq("id", tenantId)
+      .eq("organization_id", organization_id)
+      .maybeSingle();
+
+    if (recoveryError || currentTenant?.auth_user_id !== invitedUser.id) {
+      console.error("PropertyOS tenant invitation link failed:", linkError?.code ?? "no_unlinked_row");
+      redirect("/dashboard/operations?error=invite_link");
+    }
   }
 
   revalidatePath("/dashboard/operations");
   redirect("/dashboard/operations?success=invite");
 }
-
 export async function addLease(f: FormData) {
   const {supabase,organization_id}=await workspace(f);
   const unit_id=String(f.get("unit_id")??"");
