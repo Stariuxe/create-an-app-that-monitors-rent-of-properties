@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
         const { data: matchingTenants, error: matchingError } = await admin
           .from("tenants")
           .select("id,auth_user_id")
-          .ilike("email", normalizedEmail.replace(/[\\%_]/g, "\\.eq("email", normalizedEmail)"))
+          .ilike("email", normalizedEmail.replace(/[\\%_]/g, "\\          .ilike("email", normalizedEmail.replace(/[\\%_]/g, "\\.eq("email", normalizedEmail)"))"))
           .limit(2);
 
         if (matchingError) {
