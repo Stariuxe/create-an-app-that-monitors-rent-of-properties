@@ -122,7 +122,7 @@ test("AI navigation endpoint validates origin, bounds input and handles missing 
   assert.match(assistant, /new URL\(origin\)\.host !== host/);
   assert.match(assistant, /rawBody\.length > 24000/);
   assert.match(assistant, /input\.slice\(-10\)/);
-  assert.match(assistant, /content\.slice\(0, 1800\)/);
+  assert.match(assistant, /row\.content\.trim\(\)\.slice\(0, 1800\)/);
   assert.match(assistant, /status: 503/);
   assert.match(assistant, /max_tokens: 500/);
 });
