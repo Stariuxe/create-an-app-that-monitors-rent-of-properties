@@ -58,5 +58,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  runtime: "nodejs",
   matcher: ["/dashboard/:path*", "/business-tools/:path*", "/tenant-portal/:path*", "/login"],
 };
