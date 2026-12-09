@@ -91,29 +91,7 @@ export async function inviteTenant(f: FormData) {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
 
-  // Reuse an already-verified account on retry. This makes invitation linking
-  // recoverable if the email was sent but the tenant-row update previously failed.
-  const { data: existingUsers, error: usersError } = await admin.auth.admin.listUsers({
-    page: 1,
-    perPage: 1000,
-  });
-  if (usersError) {
-    console.error("PropertyOS existing tenant account lookup failed:", usersError.code);
-    redirect("/dashboard/operations?error=invite_lookup");
-  }
-
-  let invitedUser = existingUsers.users.find(
-    (candidate) => String(candidate.email ?? "").trim().toLowerCase() === email
-  );
-
-  if (invitedUser && !invitedUser.email_confirmed_at) {
-    // Do not attach an unverified pre-existing account to a tenant record.
-    redirect("/dashboard/operations?error=invite_existing");
-  }
-
-  if (!invitedUser) {
-    // Find an existing account on retry so a prior partial invitation can be
-  // safely recovered without sending duplicate invitations.
+  // Page through Auth users so retries can recover an already-created account.
   let invitedUser: { id: string; email?: string; email_confirmed_at?: string | null } | undefined;
   for (let page = 1; page <= 20; page += 1) {
     const { data: usersPage, error: usersError } = await admin.auth.admin.listUsers({
@@ -130,6 +108,8 @@ export async function inviteTenant(f: FormData) {
     if (invitedUser || usersPage.users.length < 1000) break;
   }
 
+  // An unverified account must complete its own verification; never bind it
+  // to a tenant record just because its email address matches.
   if (invitedUser && !invitedUser.email_confirmed_at) {
     redirect("/dashboard/operations?error=invite_existing");
   }
@@ -141,7 +121,7 @@ export async function inviteTenant(f: FormData) {
     });
 
     if (invitationError || !invitation.user) {
-      // A concurrent retry can create the Auth user after the initial lookup.
+      // A concurrent retry may have created the Auth user after our lookup.
       // Recover only an exact, verified email match.
       for (let page = 1; page <= 20; page += 1) {
         const { data: usersPage, error: retryError } = await admin.auth.admin.listUsers({
@@ -205,7 +185,6 @@ export async function inviteTenant(f: FormData) {
   revalidatePath("/dashboard/operations");
   redirect("/dashboard/operations?success=invite");
 }
-
 export async function addLease(f: FormData) {
   const {supabase,organization_id}=await workspace(f);
   const unit_id=String(f.get("unit_id")??"");
