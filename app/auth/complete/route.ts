@@ -80,8 +80,8 @@ export async function GET(request: NextRequest) {
         });
         const { data: matchingTenants, error: matchingError } = await admin
           .from("tenants")
-          .select("id,auth_user_id")
-          .ilike("email", normalizedEmail.replace(/[\\%_]/g, "\\          .ilike("email", normalizedEmail.replace(/[\\%_]/g, "\\.eq("email", normalizedEmail)"))"))
+          .select("id,auth_user_id,email")
+          .ilike("email", normalizedEmail)
           .limit(2);
 
         if (matchingError) {
@@ -89,12 +89,17 @@ export async function GET(request: NextRequest) {
           return redirectNoStore(request, "/login?error=tenant_link_unavailable");
         }
 
-        if (matchingTenants?.length > 1) {
+        // ilike handles case differences; exact comparison prevents email wildcards matching other users.
+        const exactMatches = (matchingTenants ?? []).filter(
+          (candidate) => String(candidate.email ?? "").trim().toLowerCase() === normalizedEmail
+        );
+
+        if (exactMatches.length > 1) {
           return redirectNoStore(request, "/login?error=tenant_link_ambiguous");
         }
 
-        if (matchingTenants?.length === 1) {
-          const tenant = matchingTenants[0];
+        if (exactMatches.length === 1) {
+          const tenant = exactMatches[0];
           if (tenant.auth_user_id && tenant.auth_user_id !== user.id) {
             return redirectNoStore(request, "/login?error=tenant_link_conflict");
           }
