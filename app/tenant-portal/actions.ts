@@ -19,6 +19,9 @@ async function tenantContext() {
 }
 
 export async function reportRentPayment(formData: FormData) {
+  // Disabled until the atomic database RPC and concurrent-session tests exist.
+  // A read-then-insert check can be raced by simultaneous submissions.
+  redirect("/tenant-portal?error=payment_claims_unavailable");
   const chargeId = String(formData.get("rent_charge_id") ?? "").trim();
   const amount = Number(formData.get("amount"));
   const method = String(formData.get("method") ?? "");
