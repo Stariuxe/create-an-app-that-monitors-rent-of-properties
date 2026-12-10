@@ -17,7 +17,7 @@ async function workspace(formData: FormData) {
     .from("organization_members")
     .select("organization_id,role")
     .eq("user_id", userId)
-    .in("role", ["landlord","property_manager","accountant","caretaker","platform_admin"]);
+    .in("role", ["landlord","property_manager","accountant","platform_admin"]);
 
   if (error || !memberships?.length) redirect("/dashboard/operations?error=access");
   const member = memberships.find((item) => item.organization_id === requestedOrganizationId)
