@@ -1,8 +1,6 @@
 name: PropertyOS AI uptime check
 
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "*/15 * * * *"
