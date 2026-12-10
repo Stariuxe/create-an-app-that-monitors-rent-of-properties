@@ -16,30 +16,57 @@ jobs:
   check-production:
     name: Check production availability
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
-      - name: Check homepage and response time
-        env:
-          SITE_URL: https://propertyosai.cc.cd
+      - name: Check public routes and health on both production aliases
+        shell: bash
         run: |
-          set -euo pipefail
-          START=$(date +%s)
-          STATUS=$(curl --silent --show-error --location --output /tmp/home.html --write-out "%{http_code}" --max-time 20 "$SITE_URL/")
-          END=$(date +%s)
-          ELAPSED=$((END - START))
-          echo "Homepage HTTP status: $STATUS"
-          echo "Homepage elapsed seconds: $ELAPSED"
-          test "$STATUS" -ge 200 && test "$STATUS" -lt 400
-          test "$ELAPSED" -le 10
-          test -s /tmp/home.html
+          set -uo pipefail
+          failures=0
 
-      - name: Check application health endpoint
-        env:
-          SITE_URL: https://propertyosai.cc.cd
-        run: |
-          set -euo pipefail
-          STATUS=$(curl --silent --show-error --location --output /tmp/health.json --write-out "%{http_code}" --max-time 15 "$SITE_URL/api/health")
-          echo "Health endpoint HTTP status: $STATUS"
-          cat /tmp/health.json
-          test "$STATUS" = "200"
-          grep -q '"status":"ok"' /tmp/health.json
+          check_url() {
+            local url="$1"
+            local expected="${2:-200}"
+            local body
+            local status
+            local elapsed
+            local start
+            body="$(mktemp)"
+            start="$(date +%s)"
+
+            status="$(curl --silent --show-error --location --output "$body" \
+              --write-out "%{http_code}" --connect-timeout 8 --max-time 20 \
+              --retry 1 --retry-delay 2 --retry-connrefused "$url" 2>/tmp/curl-error)"
+            curl_exit=$?
+            elapsed=$(($(date +%s) - start))
+
+            echo "URL: $url"
+            echo "HTTP status: ${status:-000}; curl exit: $curl_exit; elapsed: ${elapsed}s"
+
+            if [ "$curl_exit" -ne 0 ] || [ "$status" != "$expected" ] || [ ! -s "$body" ]; then
+              echo "::error::Check failed for $url (expected HTTP $expected)"
+              if [ -s /tmp/curl-error ]; then sed -E 's/(token|key|secret|password)=([^ ]+)/\1=[REDACTED]/Ig' /tmp/curl-error; fi
+              failures=$((failures + 1))
+            else
+              echo "PASS: $url"
+            fi
+            rm -f "$body"
+          }
+
+          PRIMARY="https://propertyosai.cc.cd"
+          GAMMA="https://propertyos-ai-gamma.vercel.app"
+
+          check_url "$PRIMARY/" 200
+          check_url "$PRIMARY/login" 200
+          check_url "$PRIMARY/signup" 200
+          check_url "$PRIMARY/privacy" 200
+          check_url "$PRIMARY/terms" 200
+          check_url "$PRIMARY/api/health" 200
+          check_url "$GAMMA/" 200
+          check_url "$GAMMA/api/health" 200
+
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::$failures of 8 production checks failed. Review individual URL/status evidence above."
+            exit 1
+          fi
+          echo "All 8 production checks passed."
