@@ -84,11 +84,14 @@ export async function GET(request: NextRequest) {
         const admin = createSupabaseAdminClient(adminUrl, adminKey, {
           auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
         });
+        const escapedEmailPattern = normalizedEmail
+          .replaceAll("\\", "\\\\")
+          .replaceAll("%", "\\%")
+          .replaceAll("_", "\\_");
         const { data: matchingTenants, error: matchingError } = await admin
           .from("tenants")
           .select("id,auth_user_id")
-          .ilike("email", normalizedEmail.replace(/[\\%_]/g, "\\          .eq("email", normalizedEmail)
-          .limit(2);"))
+          .ilike("email", escapedEmailPattern)
           .limit(2);
 
         if (matchingError) {
