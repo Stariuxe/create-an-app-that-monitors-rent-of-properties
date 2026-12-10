@@ -35,7 +35,9 @@ export async function GET(request: NextRequest) {
     }
 
     const roles = (memberships ?? []).map((item) => String(item.role));
-    const staffRoles = new Set(["landlord", "property_manager", "accountant", "caretaker"]);
+    // Caretakers are intentionally excluded from financial/workspace staff access.
+    // Database RLS must independently enforce the same boundary before launch.
+    const staffRoles = new Set(["landlord", "property_manager", "accountant"]);
 
     if (roles.some((role) => staffRoles.has(role))) {
       return redirectNoStore(request, "/dashboard/operations");
@@ -74,14 +76,19 @@ export async function GET(request: NextRequest) {
     if (normalizedEmail && user.email_confirmed_at) {
       const adminUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
       const adminKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
-      if (adminUrl && adminKey) {
+      if (!adminUrl || !adminKey) {
+        console.error("PropertyOS tenant linking is not configured; refusing automatic landlord workspace creation.");
+        return redirectNoStore(request, "/login?error=tenant_link_unavailable");
+      }
+      {
         const admin = createSupabaseAdminClient(adminUrl, adminKey, {
           auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
         });
         const { data: matchingTenants, error: matchingError } = await admin
           .from("tenants")
           .select("id,auth_user_id")
-          .eq("email", normalizedEmail)
+          .ilike("email", normalizedEmail.replace(/[\\%_]/g, "\\          .eq("email", normalizedEmail)
+          .limit(2);"))
           .limit(2);
 
         if (matchingError) {
