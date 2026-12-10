@@ -25,23 +25,36 @@ jobs:
         run: |
           set -uo pipefail
           failures=0
+          inconclusive=0
+          host_rate_limited=0
 
           check_url() {
             local url="$1"
             local expected="$2"
-            local output result status elapsed
+            local output headers result status elapsed retry_after server
             output="$(mktemp)"
+            headers="$(mktemp)"
 
-            if ! result="$(curl --silent --show-error --location --output "$output" --write-out '%{http_code} %{time_total}' --max-time 25 "$url")"; then
+            if ! result="$(curl --silent --show-error --location --output "$output" --dump-header "$headers" --write-out '%{http_code} %{time_total}' --max-time 25 --user-agent 'PropertyOS-UptimeMonitor/1.0' "$url")"; then
               echo "FAIL: $url (request error)"
               failures=$((failures + 1))
-              rm -f "$output"
+              rm -f "$output" "$headers"
               return
             fi
 
             status="${result%% *}"
             elapsed="${result##* }"
             echo "HTTP $status in ${elapsed}s — $url"
+
+            if [[ "$status" == "429" || "$status" == "403" ]]; then
+              retry_after="$(awk 'BEGIN { IGNORECASE=1 } /^retry-after:/ { sub(/^[^:]*:[[:space:]]*/, ""); gsub("\r", ""); print; exit }' "$headers")"
+              server="$(awk 'BEGIN { IGNORECASE=1 } /^server:/ { sub(/^[^:]*:[[:space:]]*/, ""); gsub("\r", ""); print; exit }' "$headers")"
+              echo "INCONCLUSIVE: host access was rate-limited or blocked (HTTP $status); server=${server:-unknown}; retry-after=${retry_after:-not supplied}"
+              inconclusive=$((inconclusive + 1))
+              host_rate_limited=1
+              rm -f "$output" "$headers"
+              return
+            fi
 
             if [[ "$expected" == "health" ]]; then
               if [[ "$status" != "200" ]] || ! grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' "$output"; then
@@ -53,20 +66,49 @@ jobs:
               failures=$((failures + 1))
             fi
 
-            rm -f "$output"
+            rm -f "$output" "$headers"
+            sleep 2
           }
 
           for base in "https://propertyosai.cc.cd" "https://propertyos-ai-gamma.vercel.app"; do
-            check_url "$base/" "page"
-            check_url "$base/login" "page"
-            check_url "$base/signup" "page"
-            check_url "$base/privacy" "page"
-            check_url "$base/terms" "page"
+            host_rate_limited=0
             check_url "$base/api/health" "health"
+
+            if [[ "$host_rate_limited" -eq 1 ]]; then
+              echo "Skipping remaining routes for $base to avoid repeated blocked requests."
+              continue
+            fi
+
+            check_url "$base/" "page"
+            if [[ "$host_rate_limited" -eq 1 ]]; then
+              echo "Skipping remaining routes for $base after access was blocked."
+              continue
+            fi
+            check_url "$base/login" "page"
+            if [[ "$host_rate_limited" -eq 1 ]]; then
+              echo "Skipping remaining routes for $base after access was blocked."
+              continue
+            fi
+            check_url "$base/signup" "page"
+            if [[ "$host_rate_limited" -eq 1 ]]; then
+              echo "Skipping remaining routes for $base after access was blocked."
+              continue
+            fi
+            check_url "$base/privacy" "page"
+            if [[ "$host_rate_limited" -eq 1 ]]; then
+              echo "Skipping remaining routes for $base after access was blocked."
+              continue
+            fi
+            check_url "$base/terms" "page"
           done
 
           if [[ "$failures" -gt 0 ]]; then
-            echo "Production availability check failed: $failures check(s) need investigation."
+            echo "Production availability check failed: $failures application check(s) need investigation."
+            exit 1
+          fi
+
+          if [[ "$inconclusive" -gt 0 ]]; then
+            echo "Production availability could not be verified because access was rate-limited or blocked on $inconclusive host check(s)."
             exit 1
           fi
 
