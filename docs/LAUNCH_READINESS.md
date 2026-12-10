@@ -43,7 +43,7 @@ This document separates verified infrastructure from work that still requires co
 - The database advisor reports 13 multiple-permissive-policy findings. These are not automatically vulnerabilities, but the current broad caretaker helper is an authorization concern that requires role-based regression tests.
 - The advisor also reports unused indexes. Do not remove them during the pilot without query-plan and workload evidence.
 - The `pilot_leads` table has RLS enabled and no policies, which means direct client access is denied by default; server-side service-role insertion is the intended path.
-- Production health monitoring from GitHub Actions currently receives HTTP 429 with `server: Vercel` from both public hostnames. This is an access/rate-limit block and does not prove the application is down; it means automated availability has not been verified.
+- Production health monitoring from GitHub Actions currently receives HTTP 429 with `server: Vercel` from both public hostnames. Vercel Firewall is enabled, managed bot protection is active in challenge mode, the API burst rule denies above 120 requests per source IP per 60 seconds, and no active attack anomalies were reported. The low-volume probes do not explain the 429 through the burst threshold; bot-challenge handling is a likely but unconfirmed cause. This does not prove the application is down; automated availability remains unverified. Track remediation in GitHub issue #51. Do not disable bot protection or loosen the API limit as a quick fix.
 
 ## Revenue and go-to-market
 
