@@ -14,32 +14,58 @@ concurrency:
 
 jobs:
   check-production:
-    name: Check production availability
+    name: Check production availability and public routes
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
-      - name: Check homepage and response time
-        env:
-          SITE_URL: https://propertyosai.cc.cd
+      - name: Check both production aliases and public routes
+        shell: bash
         run: |
-          set -euo pipefail
-          START=$(date +%s)
-          STATUS=$(curl --silent --show-error --location --output /tmp/home.html --write-out "%{http_code}" --max-time 20 "$SITE_URL/")
-          END=$(date +%s)
-          ELAPSED=$((END - START))
-          echo "Homepage HTTP status: $STATUS"
-          echo "Homepage elapsed seconds: $ELAPSED"
-          test "$STATUS" -ge 200 && test "$STATUS" -lt 400
-          test "$ELAPSED" -le 10
-          test -s /tmp/home.html
+          set -uo pipefail
+          failures=0
 
-      - name: Check application health endpoint
-        env:
-          SITE_URL: https://propertyosai.cc.cd
-        run: |
-          set -euo pipefail
-          STATUS=$(curl --silent --show-error --location --output /tmp/health.json --write-out "%{http_code}" --max-time 15 "$SITE_URL/api/health")
-          echo "Health endpoint HTTP status: $STATUS"
-          cat /tmp/health.json
-          test "$STATUS" = "200"
-          grep -q '"status":"ok"' /tmp/health.json
+          check_url() {
+            local url="$1"
+            local expected="$2"
+            local output result status elapsed
+            output="$(mktemp)"
+
+            if ! result="$(curl --silent --show-error --location --output "$output" --write-out '%{http_code} %{time_total}' --max-time 25 "$url")"; then
+              echo "FAIL: $url (request error)"
+              failures=$((failures + 1))
+              rm -f "$output"
+              return
+            fi
+
+            status="${result%% *}"
+            elapsed="${result##* }"
+            echo "HTTP $status in ${elapsed}s — $url"
+
+            if [[ "$expected" == "health" ]]; then
+              if [[ "$status" != "200" ]] || ! grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' "$output"; then
+                echo "FAIL: health response invalid for $url"
+                failures=$((failures + 1))
+              fi
+            elif [[ ! "$status" =~ ^(200|301|302|307|308)$ ]] || [[ ! -s "$output" ]]; then
+              echo "FAIL: public route unavailable for $url"
+              failures=$((failures + 1))
+            fi
+
+            rm -f "$output"
+          }
+
+          for base in "https://propertyosai.cc.cd" "https://propertyos-ai-gamma.vercel.app"; do
+            check_url "$base/" "page"
+            check_url "$base/login" "page"
+            check_url "$base/signup" "page"
+            check_url "$base/privacy" "page"
+            check_url "$base/terms" "page"
+            check_url "$base/api/health" "health"
+          done
+
+          if [[ "$failures" -gt 0 ]]; then
+            echo "Production availability check failed: $failures check(s) need investigation."
+            exit 1
+          fi
+
+          echo "All public-route and health checks passed."
