@@ -90,6 +90,22 @@ to production.
 6. Complete backup/restore, monitoring, incident response, retention, and
    privacy/legal review.
 
+## Performance and health advisor
+
+The read-only advisor query returned:
+- 36 `unused_index` INFO findings. With little production traffic, this is not
+  evidence that the indexes should be dropped; retain them until workload data
+  and query plans justify a reviewed change.
+- 13 `multiple_permissive_policies` WARN findings across tenant/staff
+  operations. These are separate role scopes that should be reviewed and
+  consolidated where practical after the access matrix is tested. The proposed
+  payment migration removes the broad payment write policy and tenant pending
+  insert policy.
+- The health advisor returned no lints.
+
+Do not remove indexes or rewrite unrelated RLS policies solely to clear these
+advisories without measured query plans and regression tests.
+
 ## Release decision
 
 The live database remains exposed to the policies and grants above until a
