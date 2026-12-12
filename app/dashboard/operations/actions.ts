@@ -307,6 +307,10 @@ export async function startMpesaSandboxPayment(f: FormData) {
     callbackBase.origin
   ).toString();
 
+  const admin = createSupabaseAdminClient(supabaseUrl, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+
   const { data: pendingPayments } = await supabase
     .from("payments")
     .select("id")
@@ -317,7 +321,7 @@ export async function startMpesaSandboxPayment(f: FormData) {
     .limit(1);
   if (pendingPayments?.length) redirect("/dashboard/operations?error=mpesa_pending");
 
-  const { data: payment, error: insertError } = await supabase
+  const { data: payment, error: insertError } = await admin
     .from("payments")
     .insert({
       organization_id,
@@ -372,7 +376,7 @@ export async function startMpesaSandboxPayment(f: FormData) {
       throw new Error("Daraja did not accept the STK request");
     }
 
-    const { error: updateError } = await supabase
+    const { error: updateError } = await admin
       .from("payments")
       .update({
         provider_checkout_id: String(stkPayload.CheckoutRequestID),
@@ -382,7 +386,7 @@ export async function startMpesaSandboxPayment(f: FormData) {
       .eq("status", "pending");
     if (updateError) throw new Error("Could not save the Daraja checkout reference");
   } catch {
-    await supabase
+    await admin
       .from("payments")
       .update({ status: "failed", notes: "Daraja sandbox request could not be initiated." })
       .eq("id", payment.id)
