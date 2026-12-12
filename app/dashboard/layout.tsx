@@ -1,20 +1,35 @@
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
 
-const sections = [
-  { label: "Overview", href: "/dashboard/operations", icon: "◫" },
-  { label: "Properties", href: "/dashboard/operations#add-property", icon: "⌂" },
-  { label: "Units", href: "/dashboard/operations#add-unit", icon: "▦" },
-  { label: "Tenants", href: "/dashboard/operations#add-tenant", icon: "♙" },
-  { label: "Leases", href: "/dashboard/operations#create-lease", icon: "▤" },
-  { label: "Rent & charges", href: "/dashboard/operations#raise-rent-charge", icon: "↗" },
-  { label: "Payments", href: "/dashboard/operations#recent-payments", icon: "◎" },
-  { label: "M-Pesa", href: "/dashboard/operations#mpesa", icon: "◉" },
-  { label: "Portfolio intelligence", href: "/dashboard/portfolio", icon: "⌁" },
-  { label: "Wellbeing & repairs", href: "/dashboard/wellbeing", icon: "⌂" },
-  { label: "Settings", href: "/dashboard/settings", icon: "⚙" },
-];
-
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  const { data: memberships } = userId
+    ? await supabase.from("organization_members").select("role").eq("user_id", userId)
+    : { data: [] };
+  const role = memberships?.find((item) => item.role === "landlord")?.role
+    ?? memberships?.find((item) => item.role === "property_manager")?.role
+    ?? memberships?.find((item) => item.role === "accountant")?.role;
+  const canManageAssets = role === "landlord" || role === "property_manager";
+  const canRaiseRent = canManageAssets || role === "accountant";
+  const sections = [
+    { label: "Overview", href: "/dashboard/operations", icon: "◫" },
+    ...(canManageAssets ? [
+      { label: "Properties", href: "/dashboard/operations#add-property", icon: "⌂" },
+      { label: "Units", href: "/dashboard/operations#add-unit", icon: "▦" },
+      { label: "Tenants", href: "/dashboard/operations#add-tenant", icon: "♙" },
+      { label: "Leases", href: "/dashboard/operations#create-lease", icon: "▤" },
+    ] : []),
+    ...(canRaiseRent ? [
+      { label: "Rent & charges", href: "/dashboard/operations#raise-rent-charge", icon: "↗" },
+      { label: "Payments", href: "/dashboard/operations#recent-payments", icon: "◎" },
+      { label: "M-Pesa", href: "/dashboard/operations#mpesa", icon: "◉" },
+    ] : []),
+    { label: "Portfolio intelligence", href: "/dashboard/portfolio", icon: "⌁" },
+    { label: "Wellbeing & repairs", href: "/dashboard/wellbeing", icon: "⌂" },
+    { label: "Settings", href: "/dashboard/settings", icon: "⚙" },
+  ];
   return (
     <div className="property-workspace-frame">
       <aside className="property-workspace-sidebar">
