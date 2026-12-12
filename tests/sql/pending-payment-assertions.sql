@@ -1,6 +1,32 @@
 alter table public.payments disable row level security;
 grant insert, update on public.payments to authenticated, service_role;
 
+do $$
+begin
+  begin
+    insert into public.rent_charges (
+      id, organization_id, lease_id, billing_period, due_date, amount, amount_paid, status
+    ) values (
+      '00000000-0000-0000-0000-000000000018',
+      '00000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000004',
+      date '2537-02-01', date '4363-05-31', 1000, 0, 'unpaid'
+    );
+    raise exception 'Expected implausible billing/due dates to be rejected';
+  exception when check_violation then
+    null;
+  end;
+
+  insert into public.rent_charges (
+    id, organization_id, lease_id, billing_period, due_date, amount, amount_paid, status
+  ) values (
+    '00000000-0000-0000-0000-000000000019',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000004',
+    date '2026-12-01', date '2027-01-31', 1000, 0, 'unpaid'
+  );
+end $$;
+
 -- Exercise the trigger as separate Supabase JWT roles.
 set role authenticated;
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
