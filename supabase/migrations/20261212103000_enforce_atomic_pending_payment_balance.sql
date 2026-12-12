@@ -482,7 +482,7 @@ begin
   if p_paid_amount is null or p_paid_amount <> v_payment.amount
      or p_receipt is null or length(p_receipt) = 0 then
     update public.payments
-    set status = 'failed', notes = 'Daraja callback amount or receipt did not match.'
+    set notes = 'Reconciliation required: Daraja callback amount or receipt did not match; pending balance remains reserved.'
     where id = v_payment.id;
     return 'mismatch';
   end if;
@@ -506,8 +506,7 @@ begin
 
   if v_payment.amount > (v_charge.amount - v_charge.amount_paid - v_pending) then
     update public.payments
-    set status = 'failed',
-        notes = 'Daraja callback arrived after the unreserved rent balance was consumed.'
+    set notes = 'Reconciliation required: callback balance conflict; pending balance remains reserved.'
     where id = v_payment.id;
     return 'balance_conflict';
   end if;
@@ -520,7 +519,7 @@ begin
       and p.id <> v_payment.id
   ) then
     update public.payments
-    set status = 'failed', notes = 'Daraja receipt was already recorded.'
+    set notes = 'Reconciliation required: Daraja receipt was already recorded; pending balance remains reserved.'
     where id = v_payment.id;
     return 'duplicate_receipt';
   end if;
