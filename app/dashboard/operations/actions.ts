@@ -26,8 +26,12 @@ async function workspace(formData: FormData) {
 
   return { supabase, organization_id: member.organization_id, role: member.role };
 }
+function requireWorkspaceRole(role: string, allowed: string[], action: string) {
+  if (!allowed.includes(role)) redirect(`/dashboard/operations?error=${encodeURIComponent(action)}`);
+}
 export async function addProperty(f: FormData) {
-  const {supabase,organization_id}=await workspace(f);
+  const {supabase,organization_id,role}=await workspace(f);
+  requireWorkspaceRole(role, ["landlord", "property_manager", "platform_admin"], "property_role");
   const name=String(f.get("name")??"").trim();
   const property_type=String(f.get("property_type")??"residential");
   if(name.length<2 || !["residential","commercial","mixed_use","other"].includes(property_type)) redirect("/dashboard/operations?error=property");
@@ -37,7 +41,8 @@ export async function addProperty(f: FormData) {
   redirect("/dashboard/operations?success=property");
 }
 export async function addUnit(f: FormData) {
-  const {supabase,organization_id}=await workspace(f);
+  const {supabase,organization_id,role}=await workspace(f);
+  requireWorkspaceRole(role, ["landlord", "property_manager", "platform_admin"], "property_role");
   const property_id=String(f.get("property_id")??""); const unit_number=String(f.get("unit_number")??"").trim(); const monthly_rent=Number(f.get("monthly_rent"));
   if(!property_id||!unit_number||!Number.isFinite(monthly_rent)||monthly_rent<0) redirect("/dashboard/operations?error=unit");
   if (!Number.isInteger(monthly_rent) || monthly_rent < 1) redirect("/dashboard/operations?error=unit");
@@ -49,7 +54,8 @@ export async function addUnit(f: FormData) {
   redirect("/dashboard/operations?success=unit");
 }
 export async function addTenant(f: FormData) {
-  const {supabase,organization_id}=await workspace(f);
+  const {supabase,organization_id,role}=await workspace(f);
+  requireWorkspaceRole(role, ["landlord", "property_manager", "platform_admin"], "tenant_role");
   const full_name=String(f.get("full_name")??"").trim(); if(full_name.length<2) redirect("/dashboard/operations?error=tenant");
   const {error}=await supabase.from("tenants").insert({organization_id,full_name,email:String(f.get("email")??"").trim().toLowerCase()||null,phone:String(f.get("phone")??"").trim()||null});
   if (error) { console.error("PropertyOS addTenant failed:", error.code); redirect("/dashboard/operations?error=tenant"); }
@@ -120,7 +126,8 @@ export async function inviteTenant(f: FormData) {
 }
 
 export async function addLease(f: FormData) {
-  const {supabase,organization_id}=await workspace(f);
+  const {supabase,organization_id,role}=await workspace(f);
+  requireWorkspaceRole(role, ["landlord", "property_manager", "platform_admin"], "lease_role");
   const unit_id=String(f.get("unit_id")??"");
   const tenant_id=String(f.get("tenant_id")??"");
   const start_date=String(f.get("start_date")??"");
@@ -143,7 +150,8 @@ export async function addLease(f: FormData) {
   redirect("/dashboard/operations?success=lease");
 }
 export async function addRentCharge(f: FormData) {
-  const {supabase,organization_id}=await workspace(f);
+  const {supabase,organization_id,role}=await workspace(f);
+  requireWorkspaceRole(role, ["landlord", "property_manager", "accountant", "platform_admin"], "rent_charge_role");
   const lease_id=String(f.get("lease_id")??""); const billing_period=String(f.get("billing_period")??""); const due_date=String(f.get("due_date")??""); const amount=Number(f.get("amount"));
   if(!lease_id||!/^\d{4}-\d{2}$/.test(billing_period)||!due_date||!Number.isInteger(amount)||amount<=0) redirect("/dashboard/operations?error=charge");
   const {data:lease}=await supabase.from("leases").select("id").eq("id",lease_id).eq("organization_id",organization_id).eq("status","active").maybeSingle();
@@ -191,7 +199,7 @@ export async function startMpesaSandboxPayment(f: FormData) {
     .eq("organization_id", organization_id)
     .eq("user_id", userId)
     .maybeSingle();
-  if (!member || !["landlord", "property_manager", "accountant"].includes(member.role)) {
+  if (!member || !["landlord", "property_manager", "accountant", "platform_admin"].includes(member.role)) {
     redirect("/dashboard/operations?error=access");
   }
 
