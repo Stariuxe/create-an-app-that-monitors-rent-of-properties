@@ -168,3 +168,17 @@ using (
       and rc.id = payments.rent_charge_id
   )
 );
+
+-- Invitation-only pilot: close the direct PostgREST workspace-provisioning path.
+-- The application no longer calls this RPC. Landlord workspaces and memberships
+-- must be provisioned by the trusted pilot administration workflow.
+drop policy if exists "Authenticated users can create their own organization" on public.organizations;
+revoke insert on table public.organizations from anon, authenticated;
+
+drop policy if exists "Organization creators can add themselves as landlord" on public.organization_members;
+revoke insert, update, delete on table public.organization_members from anon, authenticated;
+
+revoke all on function public.create_workspace_for_current_user(text)
+  from public, anon, authenticated, service_role;
+revoke all on function private.create_workspace_for_current_user_impl(text)
+  from public, anon, authenticated, service_role;
