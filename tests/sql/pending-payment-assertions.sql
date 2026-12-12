@@ -13,7 +13,7 @@ begin
       date '2537-02-01', date '4363-05-31', 1000, 0, 'unpaid'
     );
     raise exception 'Expected implausible billing/due dates to be rejected';
-  exception when check_violation then
+  exception when data_exception then
     null;
   end;
 
