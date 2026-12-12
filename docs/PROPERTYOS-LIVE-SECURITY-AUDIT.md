@@ -90,6 +90,25 @@ to production.
 6. Complete backup/restore, monitoring, incident response, retention, and
    privacy/legal review.
 
+## Live payment and date anomaly requiring owner reconciliation
+
+A read-only query found one pending M-Pesa payment of KES 26,000, created
+2026-11-19, against a KES 26,000 unpaid rent charge. The linked charge has a
+billing period of `2537-02-01` and due date `4363-05-31`, despite being
+created in November 2026. No customer names, email addresses, or payment
+identifiers are recorded here.
+
+This appears to be malformed test or operator-entered date data, but its
+meaning cannot be assumed. Do not alter the payment, mark it failed, or change
+the charge dates until the owner checks the Daraja sandbox/provider record and
+confirms the intended billing period and due date.
+
+The release migration adds `NOT VALID` date constraints so the historic row
+does not block migration application while new or changed rent charges must
+use a plausible billing period and due-date window. Validate the constraints
+only after the existing row has been reviewed and corrected through an approved
+data-repair process.
+
 ## Performance and health advisor
 
 The read-only advisor query returned:
