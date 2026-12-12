@@ -196,6 +196,7 @@ set search_path = ''
 as $$
 declare
   v_invited_at timestamptz;
+  v_invitation_role text;
   v_organization_id uuid;
   v_name text := btrim(coalesce(p_name, ''));
 begin
@@ -206,12 +207,13 @@ begin
     raise exception 'Workspace name must be between 2 and 100 characters' using errcode = '22023';
   end if;
 
-  select u.invited_at into v_invited_at
+  select u.invited_at, u.raw_user_meta_data ->> 'propertyos_invitation_role'
+    into v_invited_at, v_invitation_role
   from auth.users u
   where u.id = p_user_id;
 
-  if not found or v_invited_at is null then
-    raise exception 'A verified Auth invitation is required' using errcode = '42501';
+  if not found or v_invited_at is null or v_invitation_role is distinct from 'landlord' then
+    raise exception 'A landlord-specific Auth invitation is required' using errcode = '42501';
   end if;
 
   select m.organization_id into v_organization_id
