@@ -27,6 +27,23 @@ begin
   );
 end $$;
 
+-- The date trigger must not block a payment/status update on a legacy row.
+update public.rent_charges
+set amount_paid = 100, updated_at = now()
+where id = '00000000-0000-0000-0000-00000000001a';
+
+do $$
+begin
+  begin
+    update public.rent_charges
+    set due_date = date '4363-05-31'
+    where id = '00000000-0000-0000-0000-00000000001a';
+    raise exception 'Expected an invalid date-field update to be rejected';
+  exception when data_exception then
+    null;
+  end;
+end $$;
+
 -- Exercise the trigger as separate Supabase JWT roles.
 set role authenticated;
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
