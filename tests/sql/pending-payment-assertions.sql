@@ -114,7 +114,7 @@ set role authenticated;
 -- tenants, or cross-organization memberships.
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000b"}';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
-do $
+do $$
 begin
   if private.is_org_staff('00000000-0000-0000-0000-000000000001') then
     raise exception 'Caretaker must not pass broad staff authorization';
@@ -122,11 +122,11 @@ begin
   if (select count(*) from public.payments) <> 0 then
     raise exception 'Caretaker must not read payment records';
   end if;
-end $;
+end $$;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000e"}';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
-do $
+do $$
 begin
   if not private.is_org_staff('00000000-0000-0000-0000-000000000001') then
     raise exception 'Landlord must retain staff authorization in its organization';
@@ -134,29 +134,29 @@ begin
   if private.is_org_staff('00000000-0000-0000-0000-000000000099') then
     raise exception 'Landlord must not gain staff authorization in another organization';
   end if;
-end $;
+end $$;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000f"}';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
-do $
+do $$
 begin
   if not private.is_org_staff('00000000-0000-0000-0000-000000000001') then
     raise exception 'Property manager must retain staff authorization';
   end if;
-end $;
+end $$;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000010"}';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000010';
-do $
+do $$
 begin
   if not private.is_org_staff('00000000-0000-0000-0000-000000000001') then
     raise exception 'Accountant must retain staff authorization';
   end if;
-end $;
+end $$;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000011"}';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
-do $
+do $$
 begin
   if not private.is_org_staff('00000000-0000-0000-0000-000000000001') then
     raise exception 'Organization platform admin must retain staff authorization';
@@ -164,12 +164,12 @@ begin
   if private.is_org_staff('00000000-0000-0000-0000-000000000099') then
     raise exception 'Platform admin must not gain cross-organization access implicitly';
   end if;
-end $;
+end $$;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
 
-do $
+do $$
 begin
   if (select count(*) from public.payments) <> 2 then
     raise exception 'Tenant 1 must see only its two valid rent-charge payments';
