@@ -41,7 +41,7 @@ create table public.organizations (
   created_by uuid not null
 );
 alter table public.organizations enable row level security;
-grant insert on public.organizations to authenticated, service_role;
+grant select, insert on public.organizations to authenticated, service_role;
 create policy "Authenticated users can create their own organization"
 on public.organizations for insert to authenticated
 with check ((select auth.uid()) = created_by);
