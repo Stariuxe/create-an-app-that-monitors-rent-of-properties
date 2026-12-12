@@ -8,6 +8,7 @@ type AuthAdminUser = {
   id: string;
   email?: string;
   invited_at?: string | null;
+  user_metadata?: Record<string, unknown>;
 };
 
 function json(status: number, body: Record<string, unknown>) {
@@ -106,9 +107,10 @@ export async function POST(request: NextRequest) {
   let invitationSent = false;
   try {
     invitedUser = await findUserByEmail(admin, email);
-    if (invitedUser && !invitedUser.invited_at) {
+    if (invitedUser && (!invitedUser.invited_at
+      || invitedUser.user_metadata?.propertyos_invitation_role !== "landlord")) {
       return json(409, {
-        error: "This email already has an account that was not created by a pilot invitation. Review it manually before granting workspace access.",
+        error: "This email already has an account without a matching landlord pilot invitation. Review it manually before granting workspace access.",
       });
     }
 
@@ -120,13 +122,15 @@ export async function POST(request: NextRequest) {
 
       if (invitationError || !invitation.user) {
         invitedUser = await findUserByEmail(admin, email);
-        if (!invitedUser?.invited_at) {
+        if (!invitedUser?.invited_at
+          || invitedUser.user_metadata?.propertyos_invitation_role !== "landlord") {
           console.error("PropertyOS pilot landlord invitation failed:", invitationError?.code ?? "empty_user");
           return json(502, { error: "The invitation could not be completed. Verify the email and retry." });
         }
       } else {
         const { data: refreshed, error: refreshError } = await admin.auth.admin.getUserById(invitation.user.id);
-        if (refreshError || !refreshed.user?.invited_at) {
+        if (refreshError || !refreshed.user?.invited_at
+          || refreshed.user.user_metadata?.propertyos_invitation_role !== "landlord") {
           console.error("PropertyOS pilot invitation verification failed:", refreshError?.code ?? "missing_invited_at");
           return json(502, { error: "The invitation was created but could not yet be verified. Retry safely." });
         }
