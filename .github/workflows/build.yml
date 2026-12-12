@@ -37,7 +37,7 @@ jobs:
       - name: Test payment guard migration and concurrent claims
         run: bash scripts/test-pending-payment-guard.sh
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Dependency security audit
         run: npm audit --audit-level=moderate
       - name: TypeScript validation
