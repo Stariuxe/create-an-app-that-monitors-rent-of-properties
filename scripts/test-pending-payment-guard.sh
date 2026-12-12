@@ -14,6 +14,7 @@ claim_sql() {
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
     SET ROLE authenticated;
     SET request.jwt.claims = '{\"role\":\"authenticated\",\"sub\":\"$user_id\"}';
+    SET request.jwt.claim.sub = '$user_id';
     BEGIN;
     INSERT INTO public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
     VALUES ('00000000-0000-0000-0000-000000000001',
