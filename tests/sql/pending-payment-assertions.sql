@@ -299,6 +299,14 @@ begin
   exception when insufficient_privilege then
     null;
   end;
+  begin
+    perform public.provision_invited_landlord_workspace(
+      '00000000-0000-0000-0000-000000000017', 'Tenant Invitation Misuse'
+    );
+    raise exception 'Expected non-landlord invitation provisioning to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
 end $$;
 
 reset role;
