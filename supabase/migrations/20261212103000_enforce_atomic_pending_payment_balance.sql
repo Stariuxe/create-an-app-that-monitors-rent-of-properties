@@ -542,3 +542,31 @@ begin
   return 'confirmed';
 end;
 $function$;
+
+-- Authenticated clients may read scoped payment history, but every write is
+-- performed by a role-checked recording RPC or a trusted service-role action.
+drop policy if exists "Staff manage payments" on public.payments;
+drop policy if exists "Tenants create pending payments" on public.payments;
+drop policy if exists "Staff view payments" on public.payments;
+create policy "Staff view payments"
+on public.payments
+for select
+to authenticated
+using (private.is_org_staff(organization_id));
+
+revoke insert, update, delete on table public.payments from anon, authenticated;
+
+revoke all on function public.record_cash_rent_payment(uuid, uuid, numeric, text, text)
+  from public, anon;
+grant execute on function public.record_cash_rent_payment(uuid, uuid, numeric, text, text)
+  to authenticated, service_role;
+
+revoke all on function public.record_manual_rent_payment(uuid, uuid, numeric, text, text, text, text, timestamptz)
+  from public, anon;
+grant execute on function public.record_manual_rent_payment(uuid, uuid, numeric, text, text, text, text, timestamptz)
+  to authenticated, service_role;
+
+revoke all on function public.confirm_mpesa_sandbox_payment(text, text, numeric)
+  from public, anon, authenticated;
+grant execute on function public.confirm_mpesa_sandbox_payment(text, text, numeric)
+  to service_role;
