@@ -569,3 +569,21 @@ revoke all on function public.confirm_mpesa_sandbox_payment(text, text, numeric)
   from public, anon, authenticated;
 grant execute on function public.confirm_mpesa_sandbox_payment(text, text, numeric)
   to service_role;
+
+-- Guard against malformed far-future billing dates. NOT VALID preserves the
+-- existing outlier for manual review while enforcing the rules on new/changed
+-- rows; validate these constraints only after the historic row is corrected.
+alter table public.rent_charges
+  add constraint rent_charges_billing_period_reasonable
+  check (
+    billing_period >= date '2000-01-01'
+    and billing_period < date '2100-01-01'
+    and extract(day from billing_period) = 1
+  ) not valid;
+
+alter table public.rent_charges
+  add constraint rent_charges_due_date_within_billing_window
+  check (
+    due_date >= billing_period
+    and due_date <= (billing_period + interval '2 months' - interval '1 day')::date
+  ) not valid;
