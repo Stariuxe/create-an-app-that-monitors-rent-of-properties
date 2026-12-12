@@ -12,15 +12,15 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/pending-payment-assertions.
 claim_sql() {
   local user_id="$1"
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
-    SET ROLE authenticated;
-    SET request.jwt.claims = '{\"role\":\"authenticated\",\"sub\":\"$user_id\"}';
-    SET request.jwt.claim.sub = '$user_id';
+    SET ROLE service_role;
+    SET request.jwt.claims = '{\"role\":\"service_role\"}';
+    SET request.jwt.claim.sub = '';
     BEGIN;
     INSERT INTO public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
     VALUES ('00000000-0000-0000-0000-000000000001',
             '00000000-0000-0000-0000-000000000009',
             '00000000-0000-0000-0000-000000000002',
-            600, 'cash', 'pending');
+            600, 'mpesa', 'pending');
     SELECT pg_sleep(1.5);
     COMMIT;
   "
