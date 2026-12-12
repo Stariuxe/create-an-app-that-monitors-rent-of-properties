@@ -182,6 +182,11 @@ begin
      or has_table_privilege('authenticated', 'public.organization_members', 'DELETE') then
     raise exception 'Authenticated role must not change or delete memberships';
   end if;
+  if has_table_privilege('authenticated', 'public.payments', 'INSERT')
+     or has_table_privilege('authenticated', 'public.payments', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.payments', 'DELETE') then
+    raise exception 'Authenticated clients must not directly mutate payment rows';
+  end if;
   if has_function_privilege('authenticated', 'public.create_workspace_for_current_user(text)', 'EXECUTE')
      or has_function_privilege('authenticated', 'private.create_workspace_for_current_user_impl(text)', 'EXECUTE') then
     raise exception 'Authenticated role must not execute workspace provisioning functions';
@@ -273,6 +278,15 @@ begin
   end if;
   if private.is_org_staff('00000000-0000-0000-0000-000000000099') then
     raise exception 'Platform admin must not gain cross-organization access implicitly';
+  end if;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000e"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+do $$
+begin
+  if (select count(*) from public.payments) <> 4 then
+    raise exception 'Landlord must be able to read all scoped payment history';
   end if;
 end $$;
 
