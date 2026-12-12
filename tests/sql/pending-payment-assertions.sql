@@ -1,6 +1,7 @@
 -- Exercise the trigger as separate Supabase JWT roles.
 set role authenticated;
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
 
 insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
 values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005',
@@ -17,6 +18,7 @@ exception when check_violation then
 end $$;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000008"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000008';
 do $$
 begin
   insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
@@ -28,6 +30,7 @@ exception when insufficient_privilege then
 end $$;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000b"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$
 begin
   insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
@@ -41,6 +44,7 @@ end $$;
 reset role;
 set role service_role;
 set request.jwt.claims = '{"role":"service_role"}';
+set request.jwt.claim.sub = '';
 insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
 values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006',
         '00000000-0000-0000-0000-000000000002', 1000, 'mpesa', 'pending');
