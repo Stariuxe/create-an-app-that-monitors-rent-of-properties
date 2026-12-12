@@ -35,21 +35,34 @@ declare
   v_pending numeric := 0;
   v_remaining numeric := 0;
   v_is_staff boolean;
+  v_is_service_role boolean := coalesce((select auth.role()), '') = 'service_role';
 begin
   -- Confirmed, failed and reversed transitions do not create a new claim.
   if new.status <> 'pending' then
     return new;
   end if;
 
-  if (select auth.uid()) is null then
+  if (select auth.uid()) is null and not v_is_service_role then
     raise exception 'Authenticated payment submission required'
       using errcode = '28000';
   end if;
 
+  -- The service role is reserved for trusted server-side payment initiation.
+  -- It may create only an unpaid M-Pesa claim; it is still subject to the
+  -- active-lease, charge ownership and outstanding-balance checks below.
+  if v_is_service_role and (
+    new.method <> 'mpesa'
+    or new.recorded_by is not null
+    or new.paid_at is not null
+  ) then
+    raise exception 'Service-role pending payments are restricted to unpaid M-Pesa claims'
+      using errcode = '42501';
+  end if;
+
   v_is_staff := private.is_org_staff(new.organization_id);
 
-  -- Non-staff callers must be the tenant linked to this exact active lease.
-  if not v_is_staff and not exists (
+  -- Non-staff, non-service callers must be the tenant linked to this exact active lease.
+  if not v_is_staff and not v_is_service_role and not exists (
     select 1
     from public.tenants t
     join public.leases l
