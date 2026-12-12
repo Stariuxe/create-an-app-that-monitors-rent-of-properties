@@ -235,9 +235,10 @@ select 'tenant payment read-isolation assertions passed' as result;
 
 -- Invitation-only landlord provisioning is service-role-only and idempotent.
 reset role;
-insert into auth.users (id, email, invited_at) values
-  ('00000000-0000-0000-0000-000000000015', 'invited-owner@example.test', now()),
-  ('00000000-0000-0000-0000-000000000016', 'uninvited-owner@example.test', null);
+insert into auth.users (id, email, invited_at, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000015', 'invited-owner@example.test', now(), '{"propertyos_invitation_role":"landlord"}'),
+  ('00000000-0000-0000-0000-000000000016', 'uninvited-owner@example.test', null, '{}'),
+  ('00000000-0000-0000-0000-000000000017', 'tenant-invite@example.test', now(), '{}');
 
 set role authenticated;
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000015"}';
