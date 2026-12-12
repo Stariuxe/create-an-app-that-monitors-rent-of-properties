@@ -218,8 +218,25 @@ export async function addLease(f: FormData) {
 export async function addRentCharge(f: FormData) {
   const {supabase,organization_id,role}=await workspace(f);
   requireWorkspaceRole(role, ["landlord", "property_manager", "accountant", "platform_admin"], "rent_charge_role");
-  const lease_id=String(f.get("lease_id")??""); const billing_period=String(f.get("billing_period")??""); const due_date=String(f.get("due_date")??""); const amount=Number(f.get("amount"));
-  if(!lease_id||!/^\d{4}-\d{2}$/.test(billing_period)||!due_date||!Number.isInteger(amount)||amount<=0) redirect("/dashboard/operations?error=charge");
+  const lease_id=String(f.get("lease_id")??"");
+  const billing_period=String(f.get("billing_period")??"");
+  const due_date=String(f.get("due_date")??"");
+  const amount=Number(f.get("amount"));
+  const billingMatch=/^(\d{4})-(\d{2})$/.exec(billing_period);
+  const dueMatch=/^(\d{4})-(\d{2})-(\d{2})$/.exec(due_date);
+  if(!lease_id||!billingMatch||!dueMatch||!Number.isInteger(amount)||amount<=0) redirect("/dashboard/operations?error=charge");
+  const billingYear=Number(billingMatch[1]);
+  const billingMonth=Number(billingMatch[2]);
+  const dueYear=Number(dueMatch[1]);
+  const dueMonth=Number(dueMatch[2]);
+  const dueDay=Number(dueMatch[3]);
+  const currentYear=new Date().getUTCFullYear();
+  const billingStart=new Date(Date.UTC(billingYear,billingMonth-1,1));
+  const dueDate=new Date(Date.UTC(dueYear,dueMonth-1,dueDay));
+  const latestDueDate=new Date(Date.UTC(billingYear,billingMonth+1,0));
+  const validBillingPeriod=billingYear>=2000&&billingYear<=currentYear+5&&billingMonth>=1&&billingMonth<=12;
+  const validDueDate=dueDate.getUTCFullYear()===dueYear&&dueDate.getUTCMonth()===dueMonth-1&&dueDate.getUTCDate()===dueDay&&dueDate>=billingStart&&dueDate<=latestDueDate;
+  if(!validBillingPeriod||!validDueDate) redirect("/dashboard/operations?error=charge_date");
   const {data:lease}=await supabase.from("leases").select("id").eq("id",lease_id).eq("organization_id",organization_id).eq("status","active").maybeSingle();
   if(!lease) redirect("/dashboard/operations?error=charge");
   const {error}=await supabase.from("rent_charges").insert({organization_id,lease_id,billing_period:billing_period+"-01",due_date,amount,amount_paid:0,status:"unpaid"});
