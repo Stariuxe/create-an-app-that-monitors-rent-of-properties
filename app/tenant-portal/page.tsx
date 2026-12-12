@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/dashboard/actions";
-import { createMaintenanceRequest, reportRentPayment } from "./actions";
+import { createMaintenanceRequest } from "./actions";
 
 const money = (value: number) =>
   new Intl.NumberFormat("en-KE", { style: "currency", currency: "KES", maximumFractionDigits: 0 }).format(value);
@@ -73,6 +73,7 @@ export default async function TenantPortalPage({ searchParams }: { searchParams:
   }, {});
   const errors: Record<string, string> = {
     account: "We could not verify your tenant account. Please contact your property manager.",
+    payment_claims_unavailable: "Online payment reporting is temporarily disabled while we complete transaction-safety checks. Please use the payment instructions below and confirm receipt directly with your landlord.",
     payment_validation: "Check the payment amount and method.",
     payment_charge: "That rent charge is not linked to your active lease.",
     payment_load: "We could not check pending payment reports. Refresh before submitting again.",
@@ -120,10 +121,11 @@ export default async function TenantPortalPage({ searchParams }: { searchParams:
       </section>
       <section style={{ padding: 22, background: "white", borderRadius: 12, marginBottom: 18 }}>
         <h2>Rent charges</h2>
+        <p role="note" style={{ color: "#8a5a1f" }}>Online payment reporting is temporarily disabled while we complete database transaction-safety checks. Use the verified payment instructions below and confirm receipt directly with your landlord.</p>
         {!chargeRows.length ? <p>No rent charges are currently available.</p> : <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
           <thead><tr><th style={{ padding: 10 }}>Period</th><th style={{ padding: 10 }}>Due date</th><th style={{ padding: 10 }}>Amount</th><th style={{ padding: 10 }}>Paid</th><th style={{ padding: 10 }}>Balance</th><th style={{ padding: 10 }}>Status</th><th style={{ padding: 10 }}>Report payment</th></tr></thead>
           <tbody>{chargeRows.map((charge) => <tr key={charge.id} style={{ borderTop: "1px solid #e3e9e3" }}>
-            <td style={{ padding: 10 }}>{String(charge.billing_period).slice(0, 7)}</td><td style={{ padding: 10 }}>{charge.due_date}</td><td style={{ padding: 10 }}>{money(Number(charge.amount))}</td><td style={{ padding: 10 }}>{money(Number(charge.amount_paid))}</td><td style={{ padding: 10 }}>{money(Math.max(0, Number(charge.amount) - Number(charge.amount_paid)))}</td><td style={{ padding: 10 }}>{charge.status}{pendingByCharge[charge.id] ? <div style={{ fontSize: 11, color: "#8a5a1f" }}>KES {pendingByCharge[charge.id].toLocaleString("en-KE")} pending review</div> : null}</td><td style={{ padding: 10, minWidth: 250 }}>{Math.max(0, Number(charge.amount) - Number(charge.amount_paid) - (pendingByCharge[charge.id] ?? 0)) > 0 ? <form action={reportRentPayment} style={{ display: "grid", gap: 6 }}><input type="hidden" name="rent_charge_id" value={charge.id}/><input name="amount" type="number" min="0.01" step="0.01" max={Math.max(0, Number(charge.amount) - Number(charge.amount_paid) - (pendingByCharge[charge.id] ?? 0))} required aria-label="Payment amount in KES" placeholder="Amount (KES)" style={{ padding: 8, border: "1px solid #cfd9d0", borderRadius: 6 }}/><select name="method" required aria-label="Payment method" style={{ padding: 8, border: "1px solid #cfd9d0", borderRadius: 6 }}><option value="mpesa">M-Pesa</option><option value="bank">Bank transfer</option><option value="cash">Cash</option><option value="card">Card</option><option value="check">Cheque</option><option value="other">Other</option></select><input name="reference" maxLength={100} aria-label="Payment reference (optional)" placeholder="Transaction reference (optional)" style={{ padding: 8, border: "1px solid #cfd9d0", borderRadius: 6 }}/><button type="submit" style={{ padding: 9, border: 0, borderRadius: 6, background: "#183b32", color: "#fff", fontWeight: 700 }}>Report payment</button></form> : <small style={{ color: "#687573" }}>{pendingByCharge[charge.id] ? "Awaiting landlord verification" : "No balance due"}</small>}</td>
+            <td style={{ padding: 10 }}>{String(charge.billing_period).slice(0, 7)}</td><td style={{ padding: 10 }}>{charge.due_date}</td><td style={{ padding: 10 }}>{money(Number(charge.amount))}</td><td style={{ padding: 10 }}>{money(Number(charge.amount_paid))}</td><td style={{ padding: 10 }}>{money(Math.max(0, Number(charge.amount) - Number(charge.amount_paid)))}</td><td style={{ padding: 10 }}>{charge.status}{pendingByCharge[charge.id] ? <div style={{ fontSize: 11, color: "#8a5a1f" }}>KES {pendingByCharge[charge.id].toLocaleString("en-KE")} pending review</div> : null}</td><td style={{ padding: 10, minWidth: 250 }}><small style={{ color: "#8a5a1f" }}>Temporarily unavailable</small></td>
           </tr>)}</tbody>
         </table></div>}
       </section>
