@@ -8,6 +8,12 @@ create role service_role nologin bypassrls;
 create schema auth;
 create schema private;
 
+create table auth.users (
+  id uuid primary key,
+  email text not null,
+  invited_at timestamptz
+);
+
 create type public.app_role as enum (
   'landlord', 'property_manager', 'accountant', 'caretaker', 'platform_admin', 'tenant'
 );
@@ -42,7 +48,8 @@ with check ((select auth.uid()) = created_by);
 create table public.organization_members (
   organization_id uuid not null,
   user_id uuid not null,
-  role public.app_role not null
+  role public.app_role not null,
+  created_at timestamptz not null default now()
 );
 alter table public.organization_members enable row level security;
 grant insert, update, delete on public.organization_members to authenticated, service_role;
