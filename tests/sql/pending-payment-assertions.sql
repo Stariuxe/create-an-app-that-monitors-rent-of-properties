@@ -203,6 +203,21 @@ begin
   exception when insufficient_privilege then
     null;
   end;
+  begin
+    insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
+    values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005',
+            '00000000-0000-0000-0000-000000000002', 1, 'cash', 'pending');
+    raise exception 'Expected direct authenticated payment insertion to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
+  begin
+    update public.payments set status = 'confirmed'
+    where id = '00000000-0000-0000-0000-00000000000d';
+    raise exception 'Expected direct authenticated payment update to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
 end $$;
 
 -- The shared staff helper must allow approved roles but never caretakers,
@@ -266,8 +281,8 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
 
 do $$
 begin
-  if (select count(*) from public.payments) <> 2 then
-    raise exception 'Tenant 1 must see only its two valid rent-charge payments';
+  if (select count(*) from public.payments) <> 3 then
+    raise exception 'Tenant 1 must see only its three valid rent-charge payments';
   end if;
   if exists (
     select 1 from public.payments
