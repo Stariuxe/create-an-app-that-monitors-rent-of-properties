@@ -73,3 +73,43 @@ begin
 end $$;
 
 select 'payment trigger authorization and balance assertions passed' as result;
+
+-- Verify tenant payment reads are tied to the exact lease and rent charge.
+alter table public.payments enable row level security;
+
+create policy "Staff manage payments"
+on public.payments
+for all
+to authenticated
+using (private.is_org_staff(organization_id))
+with check (private.is_org_staff(organization_id));
+
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+
+do $$
+begin
+  if (select count(*) from public.payments) <> 2 then
+    raise exception 'Tenant 1 must see only its two valid rent-charge payments';
+  end if;
+  if exists (
+    select 1 from public.payments
+    where id = '00000000-0000-0000-0000-00000000000d'
+  ) then
+    raise exception 'Tenant 1 can see a payment attached to another tenant rent charge';
+  end if;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000008"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000008';
+
+do $$
+begin
+  if (select count(*) from public.payments) <> 0 then
+    raise exception 'Tenant 2 must not see tenant 1 payment rows';
+  end if;
+end $$;
+
+reset role;
+select 'tenant payment read-isolation assertions passed' as result;
