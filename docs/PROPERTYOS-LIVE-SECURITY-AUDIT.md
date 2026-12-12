@@ -1,0 +1,98 @@
+# PropertyOS AI — live security audit (read-only)
+
+**Observed:** 2026-12-13  
+**Supabase project:** `yxqhujnhsxbxjfvzoskv`  
+**Mode:** read-only catalog, RLS, privilege, and advisor queries. No production DDL,
+Auth settings, secrets, or customer rows were changed.
+
+## Confirmed live database findings
+
+### Workspace self-provisioning is currently possible for authenticated users
+
+The live database reports these privileges for `authenticated`:
+
+| Capability | Live result |
+|---|---|
+| Insert into `public.organizations` | Allowed |
+| Insert into `public.organization_members` | Allowed |
+| Update/delete `public.organization_members` | Allowed |
+| Execute `public.create_workspace_for_current_user(text)` | Allowed |
+| Insert/update `public.payments` | Allowed |
+
+The live RLS policies include:
+- `Authenticated users can create their own organization`, allowing an
+  authenticated user to insert an organization with their own user ID as
+  `created_by`.
+- `Organization creators can add themselves as landlord`, allowing that
+  creator to insert their own landlord membership.
+- `Staff manage payments` with `FOR ALL`, which grants broad payment writes
+  to users accepted by the staff helper.
+- `Tenants create pending payments`, which permits tenant pending claims.
+
+This means that hiding the signup page and removing automatic workspace
+creation from the callback are not sufficient by themselves. The database
+must also remove direct self-provisioning policies/privileges and restrict
+payment writes.
+
+### Staff helper
+
+The live `private.is_org_staff(uuid)` function includes
+`landlord`, `property_manager`, `accountant`, `caretaker`, and
+`platform_admin`. The live membership table currently returned one landlord
+membership and no caretaker membership, so caretaker access is a potential
+role-escalation path if a caretaker membership is added—not evidence of an
+existing caretaker account.
+
+### Supabase security advisor
+
+- `auth_leaked_password_protection`: WARN — leaked-password protection is
+  disabled. This requires a Supabase Auth configuration change.
+- `rls_enabled_no_policy`: INFO — `public.pilot_leads` has RLS enabled but no
+  policies. This is currently fail-closed for client roles and should remain
+  private unless a specific access policy is designed.
+
+## Code changes prepared in the release branch
+
+The proposed migration and application changes:
+- Remove authenticated direct organization creation and self-membership
+  insertion.
+- Revoke client execution of the workspace-creation RPC and its private
+  implementation.
+- Provide a separate service-role-only, idempotent landlord provisioning RPC
+  that requires an Auth invitation carrying the landlord-specific metadata.
+- Require an existing organization membership or an exact tenant record link
+  before workspace access.
+- Remove caretaker from broad staff authorization.
+- Make payment reads tenant/lease/charge scoped and staff scoped.
+- Revoke direct client payment insert/update/delete privileges.
+- Move M-Pesa pending payment creation to a server-only service-role path.
+- Restrict manual payment writes to staff-checked database RPCs.
+- Reserve pending M-Pesa claims before allowing manual cash/bank payments.
+- Recheck the unreserved balance when an M-Pesa callback confirms.
+
+These changes are in a draft pull request only. They have **not** been applied
+to production.
+
+## Required before customer data
+
+1. Reconcile and replay the complete 33-version production migration history
+   in a disposable database; see
+   [PROPERTYOS-MIGRATION-RECONCILIATION.md](PROPERTYOS-MIGRATION-RECONCILIATION.md).
+2. Apply the reviewed migration to a dedicated test Supabase project and run
+   authenticated tests for landlord, property manager, accountant, caretaker,
+   tenant, and cross-organization access.
+3. Disable public Auth signups and enable leaked-password protection in the
+   Supabase Auth settings.
+4. Test the allowlisted landlord invitation page and tenant invitation flow
+   using a verified test SMTP sender and test mailboxes.
+5. Verify payment write paths, callback idempotency, balance reservation, and
+   failed/reconciliation-required callback handling in sandbox.
+6. Complete backup/restore, monitoring, incident response, retention, and
+   privacy/legal review.
+
+## Release decision
+
+The live database remains exposed to the policies and grants above until a
+reviewed migration is applied. Do not accept real customer data or describe
+production as customer-ready before the full migration chain and all access
+tests pass.
