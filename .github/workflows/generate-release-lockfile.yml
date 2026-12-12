@@ -29,7 +29,7 @@ jobs:
             echo "npm did not produce package-lock.json."
             exit 1
           fi
-          git add package-lock.json
+          git add -f package-lock.json
           if git diff --cached --quiet -- package-lock.json; then
             echo "Dependency lockfile is already current."
             exit 0
