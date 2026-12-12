@@ -570,20 +570,35 @@ revoke all on function public.confirm_mpesa_sandbox_payment(text, text, numeric)
 grant execute on function public.confirm_mpesa_sandbox_payment(text, text, numeric)
   to service_role;
 
--- Guard against malformed far-future billing dates. NOT VALID preserves the
--- existing outlier for manual review while enforcing the rules on new/changed
--- rows; validate these constraints only after the historic row is corrected.
-alter table public.rent_charges
-  add constraint rent_charges_billing_period_reasonable
-  check (
-    billing_period >= date '2000-01-01'
-    and billing_period < date '2100-01-01'
-    and extract(day from billing_period) = 1
-  ) not valid;
+-- Validate dates only when a rent charge is inserted or its date fields
+-- change. This deliberately permits payment/status updates to legacy rows that
+-- already contain malformed dates, so a real pending payment can still settle
+-- after provider reconciliation.
+create or replace function private.validate_rent_charge_dates()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if new.billing_period < date '2000-01-01'
+     or new.billing_period >= date '2100-01-01'
+     or extract(day from new.billing_period) <> 1 then
+    raise exception 'Billing period must be the first day of a plausible month' using errcode = '22023';
+  end if;
 
-alter table public.rent_charges
-  add constraint rent_charges_due_date_within_billing_window
-  check (
-    due_date >= billing_period
-    and due_date <= (billing_period + interval '2 months' - interval '1 day')::date
-  ) not valid;
+  if new.due_date < new.billing_period
+     or new.due_date > (new.billing_period + interval '2 months' - interval '1 day')::date then
+    raise exception 'Due date must fall within the billing month or following month' using errcode = '22023';
+  end if;
+
+  return new;
+end;
+$function$;
+
+drop trigger if exists rent_charges_validate_dates on public.rent_charges;
+create trigger rent_charges_validate_dates
+before insert or update of billing_period, due_date
+on public.rent_charges
+for each row execute function private.validate_rent_charge_dates();
+
+revoke all on function private.validate_rent_charge_dates() from public, anon, authenticated, service_role;
