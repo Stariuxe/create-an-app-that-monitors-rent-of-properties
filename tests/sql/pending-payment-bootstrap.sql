@@ -11,7 +11,8 @@ create schema private;
 create table auth.users (
   id uuid primary key,
   email text not null,
-  invited_at timestamptz
+  invited_at timestamptz,
+  raw_user_meta_data jsonb not null default '{}'::jsonb
 );
 
 create type public.app_role as enum (
