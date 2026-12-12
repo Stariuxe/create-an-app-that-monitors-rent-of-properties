@@ -110,6 +110,44 @@ with check (
 
 set role authenticated;
 
+-- Invitation-only controls must block direct authenticated workspace creation.
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000b"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+begin
+  if has_table_privilege('authenticated', 'public.organizations', 'INSERT') then
+    raise exception 'Authenticated role must not insert organizations directly';
+  end if;
+  if has_table_privilege('authenticated', 'public.organization_members', 'INSERT') then
+    raise exception 'Authenticated role must not insert memberships directly';
+  end if;
+  if has_table_privilege('authenticated', 'public.organization_members', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.organization_members', 'DELETE') then
+    raise exception 'Authenticated role must not change or delete memberships';
+  end if;
+  if has_function_privilege('authenticated', 'public.create_workspace_for_current_user(text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'private.create_workspace_for_current_user_impl(text)', 'EXECUTE') then
+    raise exception 'Authenticated role must not execute workspace provisioning functions';
+  end if;
+end $$;
+
+do $$
+begin
+  begin
+    insert into public.organizations (name, created_by)
+    values ('Uninvited workspace', '00000000-0000-0000-0000-00000000000b');
+    raise exception 'Expected direct organization creation to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
+  begin
+    perform public.create_workspace_for_current_user('Uninvited workspace');
+    raise exception 'Expected direct workspace RPC to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+
 -- The shared staff helper must allow approved roles but never caretakers,
 -- tenants, or cross-organization memberships.
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000b"}';
