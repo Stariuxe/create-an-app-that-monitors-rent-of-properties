@@ -139,10 +139,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const { data: tenantMatches, error: tenantLookupError } = await admin
+    const escapedEmailPattern = email.replace(/[\\%_]/g, "\\    const { data: tenantMatches, error: tenantLookupError } = await admin
       .from("tenants")
       .select("id,email,auth_user_id")
       .ilike("email", email)
+      .limit(2);");
+    const { data: tenantMatches, error: tenantLookupError } = await admin
+      .from("tenants")
+      .select("id,email,auth_user_id")
+      .ilike("email", escapedEmailPattern)
       .limit(2);
 
     if (tenantLookupError) {
