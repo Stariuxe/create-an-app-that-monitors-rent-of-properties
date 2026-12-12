@@ -55,6 +55,28 @@ create table public.organization_members (
 alter table public.organization_members enable row level security;
 grant insert, update, delete on public.organization_members to authenticated, service_role;
 
+create function private.is_org_staff(target_org uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.organization_members m
+    where m.organization_id = target_org
+      and m.user_id = (select auth.uid())
+      and m.role in (
+        'landlord'::public.app_role,
+        'property_manager'::public.app_role,
+        'accountant'::public.app_role,
+        'caretaker'::public.app_role,
+        'platform_admin'::public.app_role
+      )
+  );
+$$;
+grant execute on function private.is_org_staff(uuid) to authenticated, service_role;
+
 create function private.is_org_creator(target_org uuid)
 returns boolean
 language sql
@@ -116,7 +138,8 @@ create table public.rent_charges (
   lease_id uuid not null,
   amount numeric not null,
   amount_paid numeric not null default 0,
-  status text not null
+  status text not null,
+  updated_at timestamptz not null default now()
 );
 
 create table public.payments (
@@ -125,11 +148,44 @@ create table public.payments (
   rent_charge_id uuid not null,
   tenant_id uuid not null,
   amount numeric,
+  currency text not null default 'KES',
   method text not null,
   status text not null,
+  provider_checkout_id text,
+  provider_reference text,
+  notes text,
   recorded_by uuid,
   paid_at timestamptz
 );
+alter table public.payments enable row level security;
+create policy "Staff manage payments"
+on public.payments for all to authenticated
+using (private.is_org_staff(organization_id))
+with check (private.is_org_staff(organization_id));
+
+create policy "Tenants create pending payments"
+on public.payments for insert to authenticated
+with check (
+  status = 'pending' and recorded_by is null and paid_at is null
+  and exists (
+    select 1 from public.tenants t
+    join public.leases l on l.tenant_id = t.id and l.organization_id = t.organization_id
+    join public.rent_charges rc on rc.lease_id = l.id and rc.organization_id = l.organization_id
+    where t.id = payments.tenant_id
+      and t.organization_id = payments.organization_id
+      and t.auth_user_id = (select auth.uid())
+      and rc.id = payments.rent_charge_id
+  )
+);
+
+create policy "Tenants view their own payments"
+on public.payments for select to authenticated
+using (exists (
+  select 1 from public.tenants t
+  where t.id = payments.tenant_id
+    and t.organization_id = payments.organization_id
+    and t.auth_user_id = (select auth.uid())
+));
 
 grant usage on schema auth, private to authenticated, service_role;
 grant execute on function auth.uid() to authenticated, service_role;
