@@ -232,3 +232,73 @@ end $$;
 
 reset role;
 select 'tenant payment read-isolation assertions passed' as result;
+
+-- Invitation-only landlord provisioning is service-role-only and idempotent.
+reset role;
+insert into auth.users (id, email, invited_at) values
+  ('00000000-0000-0000-0000-000000000015', 'invited-owner@example.test', now()),
+  ('00000000-0000-0000-0000-000000000016', 'uninvited-owner@example.test', null);
+
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000015"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000015';
+do $$
+begin
+  if has_function_privilege('authenticated', 'public.provision_invited_landlord_workspace(uuid,text)', 'EXECUTE') then
+    raise exception 'Authenticated role must not execute landlord provisioning';
+  end if;
+  begin
+    perform public.provision_invited_landlord_workspace(
+      '00000000-0000-0000-0000-000000000015', 'Pilot Landlord Workspace'
+    );
+    raise exception 'Expected authenticated landlord provisioning to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+
+reset role;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+set request.jwt.claim.sub = '';
+do $$
+declare
+  first_org uuid;
+  second_org uuid;
+begin
+  if not has_function_privilege('service_role', 'public.provision_invited_landlord_workspace(uuid,text)', 'EXECUTE') then
+    raise exception 'Service role must be able to provision invited landlords';
+  end if;
+
+  first_org := public.provision_invited_landlord_workspace(
+    '00000000-0000-0000-0000-000000000015', 'Pilot Landlord Workspace'
+  );
+  second_org := public.provision_invited_landlord_workspace(
+    '00000000-0000-0000-0000-000000000015', 'Pilot Landlord Workspace'
+  );
+
+  if first_org is distinct from second_org then
+    raise exception 'Repeated provisioning must return the same organization';
+  end if;
+  if (select count(*) from public.organizations where created_by = '00000000-0000-0000-0000-000000000015') <> 1 then
+    raise exception 'Repeated provisioning must not create duplicate organizations';
+  end if;
+  if (select count(*) from public.organization_members
+      where user_id = '00000000-0000-0000-0000-000000000015'
+        and organization_id = first_org
+        and role = 'landlord') <> 1 then
+    raise exception 'Provisioned landlord membership was not created exactly once';
+  end if;
+
+  begin
+    perform public.provision_invited_landlord_workspace(
+      '00000000-0000-0000-0000-000000000016', 'Uninvited Workspace'
+    );
+    raise exception 'Expected non-invited user provisioning to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+
+reset role;
+select 'invitation-only landlord provisioning assertions passed' as result;
