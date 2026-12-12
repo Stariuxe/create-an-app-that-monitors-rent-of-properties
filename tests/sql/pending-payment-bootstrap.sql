@@ -24,14 +24,69 @@ create function auth.jwt()
 returns jsonb
 language sql
 stable
-as $$
+as $
   select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
-$$;
+$;
+
+create table public.organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  created_by uuid not null
+);
+alter table public.organizations enable row level security;
+grant insert on public.organizations to authenticated, service_role;
+create policy "Authenticated users can create their own organization"
+on public.organizations for insert to authenticated
+with check ((select auth.uid()) = created_by);
 
 create table public.organization_members (
   organization_id uuid not null,
   user_id uuid not null,
   role public.app_role not null
+);
+alter table public.organization_members enable row level security;
+grant insert, update, delete on public.organization_members to authenticated, service_role;
+
+create function private.is_org_creator(target_org uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.organizations o
+    where o.id = target_org and o.created_by = (select auth.uid())
+  );
+$;
+
+create function private.create_workspace_for_current_user_impl(p_name text)
+returns uuid
+language sql
+security definer
+set search_path = ''
+as $
+  select null::uuid;
+$;
+
+create function public.create_workspace_for_current_user(p_name text)
+returns uuid
+language sql
+set search_path = ''
+as $
+  select private.create_workspace_for_current_user_impl(p_name);
+$;
+
+grant execute on function private.is_org_creator(uuid) to authenticated;
+grant execute on function private.create_workspace_for_current_user_impl(text) to authenticated;
+grant execute on function public.create_workspace_for_current_user(text) to authenticated;
+
+create policy "Organization creators can add themselves as landlord"
+on public.organization_members for insert to authenticated
+with check (
+  user_id = (select auth.uid())
+  and role = 'landlord'::public.app_role
+  and private.is_org_creator(organization_id)
 );
 
 create table public.tenants (
