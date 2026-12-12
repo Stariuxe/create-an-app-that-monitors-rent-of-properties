@@ -84,6 +84,30 @@ to authenticated
 using (private.is_org_staff(organization_id))
 with check (private.is_org_staff(organization_id));
 
+create policy "Tenants create pending payments"
+on public.payments
+for insert
+to authenticated
+with check (
+  status = 'pending'
+  and recorded_by is null
+  and paid_at is null
+  and exists (
+    select 1
+    from public.tenants t
+    join public.leases l
+      on l.tenant_id = t.id
+     and l.organization_id = t.organization_id
+    join public.rent_charges rc
+      on rc.lease_id = l.id
+     and rc.organization_id = l.organization_id
+    where t.id = payments.tenant_id
+      and t.organization_id = payments.organization_id
+      and t.auth_user_id = (select auth.uid())
+      and rc.id = payments.rent_charge_id
+  )
+);
+
 set role authenticated;
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
