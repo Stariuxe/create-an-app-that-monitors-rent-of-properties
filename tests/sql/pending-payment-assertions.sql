@@ -1,0 +1,196 @@
+-- Exercise the trigger as separate Supabase JWT roles.
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+
+insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
+values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005',
+        '00000000-0000-0000-0000-000000000002', 700, 'cash', 'pending');
+
+do $$
+begin
+  insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
+  values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005',
+          '00000000-0000-0000-0000-000000000002', 400, 'cash', 'pending');
+  raise exception 'Expected over-balance claim to be rejected';
+exception when check_violation then
+  null;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000008"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000008';
+do $$
+begin
+  insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
+  values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005',
+          '00000000-0000-0000-0000-000000000002', 10, 'cash', 'pending');
+  raise exception 'Expected another tenant payment claim to be rejected';
+exception when insufficient_privilege then
+  null;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000b"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+begin
+  insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
+  values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006',
+          '00000000-0000-0000-0000-000000000002', 10, 'cash', 'pending');
+  raise exception 'Expected caretaker payment claim to be rejected';
+exception when insufficient_privilege then
+  null;
+end $$;
+
+reset role;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+set request.jwt.claim.sub = '';
+insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
+values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006',
+        '00000000-0000-0000-0000-000000000002', 1000, 'mpesa', 'pending');
+
+do $$
+begin
+  insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
+  values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000009',
+          '00000000-0000-0000-0000-000000000002', 10, 'cash', 'pending');
+  raise exception 'Expected service-role non-M-Pesa claim to be rejected';
+exception when insufficient_privilege then
+  null;
+end $$;
+
+reset role;
+do $$
+begin
+  if (select coalesce(sum(amount), 0) from public.payments
+      where rent_charge_id = '00000000-0000-0000-0000-000000000005' and status = 'pending') <> 700 then
+    raise exception 'Pending claim total did not preserve the expected balance';
+  end if;
+  if (select count(*) from public.payments
+      where rent_charge_id = '00000000-0000-0000-0000-000000000006' and status = 'pending') <> 1 then
+    raise exception 'Expected exactly one trusted M-Pesa pending claim';
+  end if;
+end $$;
+
+select 'payment trigger authorization and balance assertions passed' as result;
+
+-- Verify tenant payment reads are tied to the exact lease and rent charge.
+alter table public.payments enable row level security;
+
+create policy "Staff manage payments"
+on public.payments
+for all
+to authenticated
+using (private.is_org_staff(organization_id))
+with check (private.is_org_staff(organization_id));
+
+create policy "Tenants create pending payments"
+on public.payments
+for insert
+to authenticated
+with check (
+  status = 'pending'
+  and recorded_by is null
+  and paid_at is null
+  and exists (
+    select 1
+    from public.tenants t
+    join public.leases l
+      on l.tenant_id = t.id
+     and l.organization_id = t.organization_id
+    join public.rent_charges rc
+      on rc.lease_id = l.id
+     and rc.organization_id = l.organization_id
+    where t.id = payments.tenant_id
+      and t.organization_id = payments.organization_id
+      and t.auth_user_id = (select auth.uid())
+      and rc.id = payments.rent_charge_id
+  )
+);
+
+set role authenticated;
+
+-- The shared staff helper must allow approved roles but never caretakers,
+-- tenants, or cross-organization memberships.
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000b"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+begin
+  if private.is_org_staff('00000000-0000-0000-0000-000000000001') then
+    raise exception 'Caretaker must not pass broad staff authorization';
+  end if;
+  if (select count(*) from public.payments) <> 0 then
+    raise exception 'Caretaker must not read payment records';
+  end if;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000e"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+do $$
+begin
+  if not private.is_org_staff('00000000-0000-0000-0000-000000000001') then
+    raise exception 'Landlord must retain staff authorization in its organization';
+  end if;
+  if private.is_org_staff('00000000-0000-0000-0000-000000000099') then
+    raise exception 'Landlord must not gain staff authorization in another organization';
+  end if;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000f"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+do $$
+begin
+  if not private.is_org_staff('00000000-0000-0000-0000-000000000001') then
+    raise exception 'Property manager must retain staff authorization';
+  end if;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000010"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000010';
+do $$
+begin
+  if not private.is_org_staff('00000000-0000-0000-0000-000000000001') then
+    raise exception 'Accountant must retain staff authorization';
+  end if;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000011"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+do $$
+begin
+  if not private.is_org_staff('00000000-0000-0000-0000-000000000001') then
+    raise exception 'Organization platform admin must retain staff authorization';
+  end if;
+  if private.is_org_staff('00000000-0000-0000-0000-000000000099') then
+    raise exception 'Platform admin must not gain cross-organization access implicitly';
+  end if;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+
+do $$
+begin
+  if (select count(*) from public.payments) <> 2 then
+    raise exception 'Tenant 1 must see only its two valid rent-charge payments';
+  end if;
+  if exists (
+    select 1 from public.payments
+    where id = '00000000-0000-0000-0000-00000000000d'
+  ) then
+    raise exception 'Tenant 1 can see a payment attached to another tenant rent charge';
+  end if;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000008"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000008';
+
+do $$
+begin
+  if (select count(*) from public.payments) <> 0 then
+    raise exception 'Tenant 2 must not see tenant 1 payment rows';
+  end if;
+end $$;
+
+reset role;
+select 'tenant payment read-isolation assertions passed' as result;
