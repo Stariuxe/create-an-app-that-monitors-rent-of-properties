@@ -1,0 +1,131 @@
+-- Enforce pending rent-payment balance limits inside the database.
+-- The charge row lock serializes concurrent pending claims for the same charge.
+-- This migration is intentionally delivered in the safety PR branch; it is not
+-- applied to the production Supabase project by this commit.
+
+create or replace function private.is_org_staff(target_org uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.organization_members m
+    where m.organization_id = target_org
+      and m.user_id = (select auth.uid())
+      and m.role in (
+        'landlord'::public.app_role,
+        'property_manager'::public.app_role,
+        'accountant'::public.app_role,
+        'platform_admin'::public.app_role
+      )
+  );
+$function$;
+
+create or replace function private.enforce_pending_payment_balance()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_charge public.rent_charges%rowtype;
+  v_pending numeric := 0;
+  v_remaining numeric := 0;
+  v_is_staff boolean;
+begin
+  -- Confirmed, failed and reversed transitions do not create a new claim.
+  if new.status <> 'pending' then
+    return new;
+  end if;
+
+  if (select auth.uid()) is null then
+    raise exception 'Authenticated payment submission required'
+      using errcode = '28000';
+  end if;
+
+  v_is_staff := private.is_org_staff(new.organization_id);
+
+  -- Non-staff callers must be the tenant linked to this exact active lease.
+  if not v_is_staff and not exists (
+    select 1
+    from public.tenants t
+    join public.leases l
+      on l.tenant_id = t.id
+     and l.organization_id = t.organization_id
+    where t.id = new.tenant_id
+      and t.organization_id = new.organization_id
+      and t.auth_user_id = (select auth.uid())
+      and l.id = (
+        select rc.lease_id
+        from public.rent_charges rc
+        where rc.id = new.rent_charge_id
+          and rc.organization_id = new.organization_id
+      )
+      and l.status = 'active'
+  ) then
+    raise exception 'Payment claim is not linked to the authenticated tenant'
+      using errcode = '42501';
+  end if;
+
+  -- Lock the charge before reading pending claims. Every pending insert/update
+  -- for this charge takes the same lock, preventing concurrent over-claims.
+  select rc.*
+    into v_charge
+  from public.rent_charges rc
+  join public.leases l
+    on l.id = rc.lease_id
+   and l.organization_id = rc.organization_id
+  where rc.id = new.rent_charge_id
+    and rc.organization_id = new.organization_id
+    and l.tenant_id = new.tenant_id
+    and l.status = 'active'
+  for update of rc;
+
+  if not found then
+    raise exception 'No active rent charge exists for this tenant'
+      using errcode = '23514';
+  end if;
+
+  if v_charge.status in ('paid', 'waived') then
+    raise exception 'This rent charge cannot accept another payment claim'
+      using errcode = '23514';
+  end if;
+
+  select coalesce(sum(p.amount), 0)
+    into v_pending
+  from public.payments p
+  where p.rent_charge_id = new.rent_charge_id
+    and p.organization_id = new.organization_id
+    and p.status = 'pending'
+    and p.id <> new.id;
+
+  v_remaining := greatest(
+    0,
+    v_charge.amount - coalesce(v_charge.amount_paid, 0) - v_pending
+  );
+
+  if new.amount is null or new.amount <= 0 or new.amount > v_remaining then
+    raise exception 'Pending payment claims exceed the outstanding rent balance'
+      using errcode = '23514';
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.enforce_pending_payment_balance() from public, anon, authenticated;
+
+drop trigger if exists payments_enforce_pending_balance on public.payments;
+create trigger payments_enforce_pending_balance
+before insert or update of
+  organization_id,
+  rent_charge_id,
+  tenant_id,
+  amount,
+  status
+on public.payments
+for each row
+execute function private.enforce_pending_payment_balance();
