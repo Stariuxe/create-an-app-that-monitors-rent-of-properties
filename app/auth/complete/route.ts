@@ -129,29 +129,11 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", user.id)
-      .maybeSingle();
+    // Invitation-only pilot: never turn an unlinked account into a new
+    // landlord workspace. A landlord must be provisioned by the pilot
+    // administrator; a tenant must be linked to a pre-existing tenant row.
+    return redirectNoStore(request, "/login?error=invitation_required");
 
-    if (profileError) {
-      console.error("PropertyOS onboarding profile lookup failed:", profileError.code);
-    }
-
-    const emailName = String(user.email ?? "").split("@")[0];
-    const baseName = (profile?.full_name?.trim() || emailName || "My").slice(0, 84);
-    const { data: organizationId, error: workspaceError } = await supabase.rpc(
-      "create_workspace_for_current_user",
-      { p_name: `${baseName} Properties` }
-    );
-
-    if (workspaceError || !organizationId) {
-      console.error("PropertyOS automatic workspace setup failed:", workspaceError?.code ?? "empty_result");
-      return redirectNoStore(request, "/dashboard?error=create");
-    }
-
-    return redirectNoStore(request, "/dashboard/operations");
   } catch {
     // Do not log session data, tokens, email addresses, or raw auth responses.
     console.error("PropertyOS auth completion failed unexpectedly.");
