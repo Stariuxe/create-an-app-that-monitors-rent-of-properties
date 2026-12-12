@@ -1,3 +1,6 @@
+alter table public.payments disable row level security;
+grant insert, update on public.payments to authenticated, service_role;
+
 -- Exercise the trigger as separate Supabase JWT roles.
 set role authenticated;
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
@@ -45,9 +48,9 @@ reset role;
 set role service_role;
 set request.jwt.claims = '{"role":"service_role"}';
 set request.jwt.claim.sub = '';
-insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status)
+insert into public.payments (organization_id, rent_charge_id, tenant_id, amount, method, status, provider_checkout_id)
 values ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006',
-        '00000000-0000-0000-0000-000000000002', 1000, 'mpesa', 'pending');
+        '00000000-0000-0000-0000-000000000002', 1000, 'mpesa', 'pending', 'checkout-6');
 
 do $$
 begin
@@ -74,39 +77,93 @@ end $$;
 
 select 'payment trigger authorization and balance assertions passed' as result;
 
--- Verify tenant payment reads are tied to the exact lease and rent charge.
+-- The payment mutation functions reserve pending M-Pesa claims before
+-- accepting manual cash/bank payments. They also enforce the staff role.
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000e"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+do $$
+begin
+  begin
+    perform public.record_cash_rent_payment(
+      '00000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000005',
+      301, 'Test payer', 'cash-over-reserved'
+    );
+    raise exception 'Expected cash payment above unreserved balance to be rejected';
+  exception when data_exception then
+    null;
+  end;
+  perform public.record_cash_rent_payment(
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000005',
+    300, 'Test payer', 'cash-within-unreserved'
+  );
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000010"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000010';
+do $$
+begin
+  begin
+    perform public.record_manual_rent_payment(
+      '00000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000006',
+      1, 'cash', 'cash-during-mpesa-pending', 'Test payer', 'reserved balance', now()
+    );
+    raise exception 'Expected manual payment to respect pending M-Pesa reservation';
+  exception when data_exception then
+    null;
+  end;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000b"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+begin
+  begin
+    perform public.record_cash_rent_payment(
+      '00000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000005',
+      1, 'Caretaker', 'not-authorized'
+    );
+    raise exception 'Expected caretaker cash recording to be rejected';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+
+reset role;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+set request.jwt.claim.sub = '';
+do $$
+declare
+  outcome text;
+begin
+  outcome := public.confirm_mpesa_sandbox_payment('checkout-6', 'receipt-6', 1000);
+  if outcome <> 'confirmed' then
+    raise exception 'Expected M-Pesa callback to confirm the reserved payment, got %', outcome;
+  end if;
+end $$;
+
+reset role;
+do $$
+begin
+  if (select coalesce(sum(amount), 0) from public.payments
+      where rent_charge_id = '00000000-0000-0000-0000-000000000005' and status = 'pending') <> 700 then
+    raise exception 'Manual cash recording must leave the tenant claim reservation intact';
+  end if;
+  if (select count(*) from public.payments
+      where rent_charge_id = '00000000-0000-0000-0000-000000000006' and status = 'confirmed') <> 1 then
+    raise exception 'Expected the reserved M-Pesa payment to confirm exactly once';
+  end if;
+end $$;
+
+-- Re-enable production-equivalent RLS after trigger tests used temporary grants.
+revoke insert, update, delete on public.payments from authenticated;
 alter table public.payments enable row level security;
 
-create policy "Staff manage payments"
-on public.payments
-for all
-to authenticated
-using (private.is_org_staff(organization_id))
-with check (private.is_org_staff(organization_id));
-
-create policy "Tenants create pending payments"
-on public.payments
-for insert
-to authenticated
-with check (
-  status = 'pending'
-  and recorded_by is null
-  and paid_at is null
-  and exists (
-    select 1
-    from public.tenants t
-    join public.leases l
-      on l.tenant_id = t.id
-     and l.organization_id = t.organization_id
-    join public.rent_charges rc
-      on rc.lease_id = l.id
-     and rc.organization_id = l.organization_id
-    where t.id = payments.tenant_id
-      and t.organization_id = payments.organization_id
-      and t.auth_user_id = (select auth.uid())
-      and rc.id = payments.rent_charge_id
-  )
-);
 
 set role authenticated;
 
