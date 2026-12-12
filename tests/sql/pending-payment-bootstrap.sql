@@ -210,6 +210,17 @@ insert into public.rent_charges (id, organization_id, lease_id, amount, amount_p
   ('00000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', 1000, 0, 'unpaid'),
   ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 1000, 0, 'unpaid');
 
+-- Existing malformed historical rent charge: migration must preserve it so
+-- the related pending payment can still be reconciled and settled.
+insert into public.rent_charges (
+  id, organization_id, lease_id, billing_period, due_date, amount, amount_paid, status
+) values (
+  '00000000-0000-0000-0000-00000000001a',
+  '00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000004',
+  date '2537-02-01', date '4363-05-31', 1000, 0, 'unpaid'
+);
+
 -- Simulate a malformed historical row: tenant 1 is attached to tenant 2's
 -- charge. The tenant payment-read policy must hide this mismatched row.
 insert into public.payments (id, organization_id, rent_charge_id, tenant_id, amount, method, status)
