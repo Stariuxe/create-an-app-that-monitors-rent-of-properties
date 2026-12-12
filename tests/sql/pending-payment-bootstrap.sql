@@ -24,9 +24,9 @@ create function auth.jwt()
 returns jsonb
 language sql
 stable
-as $
+as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
-$;
+$$;
 
 create table public.organizations (
   id uuid primary key default gen_random_uuid(),
@@ -53,29 +53,29 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.organizations o
     where o.id = target_org and o.created_by = (select auth.uid())
   );
-$;
+$$;
 
 create function private.create_workspace_for_current_user_impl(p_name text)
 returns uuid
 language sql
 security definer
 set search_path = ''
-as $
+as $$
   select null::uuid;
-$;
+$$;
 
 create function public.create_workspace_for_current_user(p_name text)
 returns uuid
 language sql
 set search_path = ''
-as $
+as $$
   select private.create_workspace_for_current_user_impl(p_name);
-$;
+$$;
 
 grant execute on function private.is_org_creator(uuid) to authenticated;
 grant execute on function private.create_workspace_for_current_user_impl(text) to authenticated;
