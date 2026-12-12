@@ -89,6 +89,8 @@ export async function POST(
   });
   if (confirmError) return NextResponse.json({ error: "Could not safely reconcile payment" }, { status: 500 });
   if (outcome === "mismatch") return NextResponse.json({ received: true, successful: false, reason: "amount_mismatch" }, { status: 422 });
+  if (outcome === "balance_conflict") return NextResponse.json({ received: true, successful: false, reason: "balance_conflict" }, { status: 422 });
+  if (outcome === "duplicate_receipt") return NextResponse.json({ received: true, successful: false, reason: "duplicate_receipt" }, { status: 422 });
   if (outcome === "unmatched") return NextResponse.json({ received: true, matched: false });
   if (outcome === "duplicate") return NextResponse.json({ received: true, duplicate: true });
   return NextResponse.json({ received: true, successful: outcome === "confirmed" });
