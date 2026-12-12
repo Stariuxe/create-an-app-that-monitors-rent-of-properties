@@ -136,6 +136,8 @@ create table public.rent_charges (
   id uuid primary key,
   organization_id uuid not null,
   lease_id uuid not null,
+  billing_period date not null default date '2026-12-01',
+  due_date date not null default date '2026-12-31',
   amount numeric not null,
   amount_paid numeric not null default 0,
   status text not null,
