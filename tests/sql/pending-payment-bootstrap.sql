@@ -3,7 +3,7 @@
 
 create role anon nologin;
 create role authenticated nologin;
-create role service_role nologin;
+create role service_role nologin bypassrls;
 
 create schema auth;
 create schema private;
@@ -86,7 +86,14 @@ insert into public.leases (id, tenant_id, organization_id, status) values
 insert into public.rent_charges (id, organization_id, lease_id, amount, amount_paid, status) values
   ('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', 1000, 0, 'unpaid'),
   ('00000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', 1000, 0, 'unpaid'),
-  ('00000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', 1000, 0, 'unpaid');
+  ('00000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', 1000, 0, 'unpaid'),
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 1000, 0, 'unpaid');
+
+-- Simulate a malformed historical row: tenant 1 is attached to tenant 2's
+-- charge. The tenant payment-read policy must hide this mismatched row.
+insert into public.payments (id, organization_id, rent_charge_id, tenant_id, amount, method, status)
+values ('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-000000000002', 50, 'cash', 'confirmed');
 
 insert into public.organization_members (organization_id, user_id, role) values
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'caretaker');
