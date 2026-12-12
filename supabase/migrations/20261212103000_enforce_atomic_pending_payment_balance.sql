@@ -35,7 +35,7 @@ declare
   v_pending numeric := 0;
   v_remaining numeric := 0;
   v_is_staff boolean;
-  v_is_service_role boolean := coalesce((select auth.role()), '') = 'service_role';
+  v_is_service_role boolean := coalesce((select auth.jwt() ->> 'role'), '') = 'service_role';
 begin
   -- Confirmed, failed and reversed transitions do not create a new claim.
   if new.status <> 'pending' then
