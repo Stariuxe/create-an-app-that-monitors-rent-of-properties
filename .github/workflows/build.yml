@@ -1,10 +1,9 @@
-name: Typecheck and production build
+name: PropertyOS validation and production build
 
 on:
   pull_request:
-    branches: [main]
   push:
-    branches: [main, "feat/**"]
+    branches: ["**"]
 
 permissions:
   contents: read
@@ -12,6 +11,20 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -19,6 +32,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Test payment guard migration and concurrent claims
+        run: bash scripts/test-pending-payment-guard.sh
       - name: Install dependencies
         run: npm install
       - name: TypeScript validation
