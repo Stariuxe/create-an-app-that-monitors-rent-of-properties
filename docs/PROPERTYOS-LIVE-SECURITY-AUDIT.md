@@ -103,11 +103,12 @@ meaning cannot be assumed. Do not alter the payment, mark it failed, or change
 the charge dates until the owner checks the Daraja sandbox/provider record and
 confirms the intended billing period and due date.
 
-The release migration adds `NOT VALID` date constraints so the historic row
-does not block migration application while new or changed rent charges must
-use a plausible billing period and due-date window. Validate the constraints
-only after the existing row has been reviewed and corrected through an approved
-data-repair process.
+The release migration adds a date-validation trigger that runs only when
+a rent charge is inserted or its `billing_period`/`due_date` fields change.
+It does not block unrelated payment/status updates to the existing malformed
+row, so a legitimate pending payment can still be reconciled and settled.
+New rent charges and date-field edits must use a plausible billing period and
+a due date within the billing month or following month.
 
 ## Performance and health advisor
 
