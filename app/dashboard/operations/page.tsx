@@ -8,7 +8,7 @@ export default async function OperationsPage({searchParams}:{searchParams:Promis
  const params=await searchParams; const supabase=await createClient(); const {data:claims}=await supabase.auth.getClaims(); const userId=claims?.claims?.sub; if(!userId)redirect("/login?next=%2Fdashboard%2Foperations");
  const {data:memberships}=await supabase.from("organization_members").select("organization_id,role,organizations(id,name)").eq("user_id",userId);
  const m=memberships?.find((x:any)=>x.role==="landlord")??memberships?.find((x:any)=>x.role==="property_manager")??memberships?.find((x:any)=>x.role==="accountant"); const org=m?(Array.isArray(m.organizations)?m.organizations[0]:m.organizations):null; const canManageAssets=!!m&&["landlord","property_manager"].includes(m.role); const canRaiseRent=!!m&&["landlord","property_manager","accountant"].includes(m.role); const canInvite=canManageAssets;
- if(!org)return <main style={{padding:40,background:"#f3f2ec",minHeight:"100vh",color:"#132c2a"}}><a href="/dashboard">← Dashboard</a><h1>Create your landlord workspace first</h1></main>;
+ if(!org)return <main style={{padding:40,background:"#f3f2ec",minHeight:"100vh",color:"#132c2a"}}><a href="/login">← Sign in</a><h1>Workspace invitation required</h1><p>PropertyOS AI is running an invitation-only pilot. Contact Stariuxe or your property administrator to arrange access.</p></main>;
  const [pr,ur,tr,lr,cr,par,ocr]=await Promise.all([
   supabase.from("properties").select("id,name,address,county,property_type").eq("organization_id",org.id).order("created_at",{ascending:false}).limit(200),
   supabase.from("units").select("id,property_id,unit_number,monthly_rent,status").eq("organization_id",org.id).order("unit_number").limit(500),
