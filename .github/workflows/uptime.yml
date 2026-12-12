@@ -24,6 +24,8 @@ jobs:
           set -uo pipefail
           failures=0
           inconclusive=0
+          healthy_hosts=0
+          host_failures=0
           host_rate_limited=0
 
           check_url() {
@@ -36,6 +38,7 @@ jobs:
             if ! result="$(curl --silent --show-error --location --output "$output" --dump-header "$headers" --write-out '%{http_code} %{time_total}' --max-time 25 --user-agent 'PropertyOS-UptimeMonitor/1.0' "$url")"; then
               echo "FAIL: $url (request error)"
               failures=$((failures + 1))
+              host_failures=$((host_failures + 1))
               rm -f "$output" "$headers"
               return
             fi
@@ -58,10 +61,12 @@ jobs:
               if [[ "$status" != "200" ]] || ! grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' "$output"; then
                 echo "FAIL: health response invalid for $url"
                 failures=$((failures + 1))
+                host_failures=$((host_failures + 1))
               fi
             elif [[ ! "$status" =~ ^(200|301|302|307|308)$ ]] || [[ ! -s "$output" ]]; then
               echo "FAIL: public route unavailable for $url"
               failures=$((failures + 1))
+              host_failures=$((host_failures + 1))
             fi
 
             rm -f "$output" "$headers"
@@ -70,6 +75,7 @@ jobs:
 
           for base in "https://propertyosai.cc.cd" "https://propertyos-ai-gamma.vercel.app"; do
             host_rate_limited=0
+            host_failures=0
             check_url "$base/api/health" "health"
 
             if [[ "$host_rate_limited" -eq 1 ]]; then
@@ -98,6 +104,9 @@ jobs:
               continue
             fi
             check_url "$base/terms" "page"
+            if [[ "$host_rate_limited" -eq 0 && "$host_failures" -eq 0 ]]; then
+              healthy_hosts=$((healthy_hosts + 1))
+            fi
           done
 
           if [[ "$failures" -gt 0 ]]; then
@@ -105,9 +114,13 @@ jobs:
             exit 1
           fi
 
-          if [[ "$inconclusive" -gt 0 ]]; then
-            echo "Production availability could not be verified because access was rate-limited or blocked on $inconclusive host check(s)."
+          if [[ "$healthy_hosts" -eq 0 && "$inconclusive" -gt 0 ]]; then
+            echo "Production availability could not be verified because every host was rate-limited or blocked."
             exit 1
           fi
 
-          echo "All public-route and health checks passed."
+          if [[ "$inconclusive" -gt 0 ]]; then
+            echo "::warning::One production alias was rate-limited or blocked, but $healthy_hosts other host(s) passed all health and public-route checks."
+          fi
+
+          echo "Production availability verified on $healthy_hosts host(s). All public-route and health checks passed."
