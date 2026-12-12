@@ -34,6 +34,10 @@ async function findUserByEmail(admin: SupabaseClient, email: string) {
 }
 
 export async function POST(request: NextRequest) {
+  if (process.env.VERCEL_ENV === "preview") {
+    return json(503, { error: "Landlord invitations are disabled in Preview until an isolated test database is configured." });
+  }
+
   const origin = request.headers.get("origin");
   if (!origin || origin !== request.nextUrl.origin) {
     return json(403, { error: "Request origin is not allowed." });
