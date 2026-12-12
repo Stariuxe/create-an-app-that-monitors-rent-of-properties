@@ -249,3 +249,296 @@ revoke all on function public.provision_invited_landlord_workspace(uuid, text)
   from public, anon, authenticated;
 grant execute on function public.provision_invited_landlord_workspace(uuid, text)
   to service_role;
+
+-- All payment writes must go through trusted server actions or the
+-- security-definer recording RPCs. The tenant claim feature is disabled until
+-- its evidence and approval workflow is ready.
+drop policy if exists "Staff manage payments" on public.payments;
+drop policy if exists "Tenants create pending payments" on public.payments;
+create policy "Staff view payments"
+on public.payments
+for select
+to authenticated
+using (private.is_org_staff(organization_id));
+
+revoke insert, update, delete on table public.payments from anon, authenticated;
+
+-- Manual payment RPCs are the only authenticated write path. SECURITY DEFINER
+-- is safe here because each function verifies the caller's org staff role,
+-- validates inputs, locks the rent charge, and preserves pending M-Pesa
+-- reservations before recording confirmed money.
+create or replace function public.record_cash_rent_payment(
+  p_organization_id uuid,
+  p_rent_charge_id uuid,
+  p_amount numeric,
+  p_received_from text default null,
+  p_reference text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := (select auth.uid());
+  v_charge public.rent_charges%rowtype;
+  v_tenant_id uuid;
+  v_new_paid numeric;
+  v_pending numeric := 0;
+  v_payment_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  if not private.is_org_staff(p_organization_id) then
+    raise exception 'Workspace access denied' using errcode = '42501';
+  end if;
+  if p_amount is null or p_amount <= 0 or p_amount > 999999999999 then
+    raise exception 'Invalid cash payment amount' using errcode = '22023';
+  end if;
+  if p_received_from is not null and char_length(btrim(p_received_from)) > 120 then
+    raise exception 'Payer name is too long' using errcode = '22023';
+  end if;
+  if p_reference is not null and char_length(btrim(p_reference)) > 120 then
+    raise exception 'Receipt reference is too long' using errcode = '22023';
+  end if;
+
+  select * into v_charge
+  from public.rent_charges
+  where id = p_rent_charge_id and organization_id = p_organization_id
+  for update;
+  if not found then
+    raise exception 'Rent charge not found' using errcode = 'P0002';
+  end if;
+
+  select coalesce(sum(p.amount), 0) into v_pending
+  from public.payments p
+  where p.organization_id = p_organization_id
+    and p.rent_charge_id = p_rent_charge_id
+    and p.status = 'pending';
+
+  if p_amount > (v_charge.amount - v_charge.amount_paid - v_pending) then
+    raise exception 'Cash payment exceeds the unreserved outstanding balance' using errcode = '22023';
+  end if;
+
+  select l.tenant_id into v_tenant_id
+  from public.leases l
+  where l.id = v_charge.lease_id and l.organization_id = p_organization_id;
+  if v_tenant_id is null then
+    raise exception 'Tenant not found for rent charge' using errcode = 'P0002';
+  end if;
+
+  v_new_paid := v_charge.amount_paid + p_amount;
+  insert into public.payments (
+    organization_id, rent_charge_id, tenant_id, amount, currency,
+    method, status, paid_at, recorded_by, notes
+  ) values (
+    p_organization_id, p_rent_charge_id, v_tenant_id, p_amount, 'KES',
+    'cash', 'confirmed', now(), v_user_id,
+    concat_ws(' · ',
+      case when nullif(btrim(p_received_from), '') is not null then 'Received from: ' || btrim(p_received_from) end,
+      case when nullif(btrim(p_reference), '') is not null then 'Receipt/reference: ' || btrim(p_reference) end,
+      'Cash recorded by landlord'
+    )
+  ) returning id into v_payment_id;
+
+  update public.rent_charges
+  set amount_paid = v_new_paid,
+      status = case when v_new_paid >= v_charge.amount then 'paid' else 'partially_paid' end,
+      updated_at = now()
+  where id = v_charge.id and organization_id = p_organization_id;
+  return v_payment_id;
+end;
+$function$;
+
+create or replace function public.record_manual_rent_payment(
+  p_organization_id uuid,
+  p_rent_charge_id uuid,
+  p_amount numeric,
+  p_method text,
+  p_reference text default null,
+  p_received_from text default null,
+  p_notes text default null,
+  p_paid_at timestamptz default now()
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := (select auth.uid());
+  v_charge public.rent_charges%rowtype;
+  v_tenant_id uuid;
+  v_new_paid numeric;
+  v_pending numeric := 0;
+  v_payment_id uuid;
+  v_ref text := nullif(btrim(p_reference), '');
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  if not private.is_org_staff(p_organization_id) then
+    raise exception 'Workspace access denied' using errcode = '42501';
+  end if;
+  if p_method not in ('bank', 'cash', 'card', 'check', 'other') then
+    raise exception 'Unsupported manual payment method' using errcode = '22023';
+  end if;
+  if p_amount is null or p_amount <= 0 or p_amount > 999999999999 then
+    raise exception 'Invalid payment amount' using errcode = '22023';
+  end if;
+  if length(coalesce(p_received_from, '')) > 120
+     or length(coalesce(p_notes, '')) > 1000
+     or length(coalesce(v_ref, '')) > 120 then
+    raise exception 'Payment details too long' using errcode = '22023';
+  end if;
+  if p_paid_at is null or p_paid_at > now() + interval '5 minutes' then
+    raise exception 'Invalid payment date' using errcode = '22023';
+  end if;
+
+  select * into v_charge
+  from public.rent_charges
+  where id = p_rent_charge_id and organization_id = p_organization_id
+  for update;
+  if not found then
+    raise exception 'Rent charge not found' using errcode = 'P0002';
+  end if;
+
+  select coalesce(sum(p.amount), 0) into v_pending
+  from public.payments p
+  where p.organization_id = p_organization_id
+    and p.rent_charge_id = p_rent_charge_id
+    and p.status = 'pending';
+
+  if p_amount > (v_charge.amount - v_charge.amount_paid - v_pending) then
+    raise exception 'Payment exceeds the unreserved outstanding balance' using errcode = '22023';
+  end if;
+
+  select l.tenant_id into v_tenant_id
+  from public.leases l
+  where l.id = v_charge.lease_id and l.organization_id = p_organization_id;
+  if v_tenant_id is null then
+    raise exception 'Tenant not found for rent charge' using errcode = 'P0002';
+  end if;
+  if v_ref is not null and exists (
+    select 1 from public.payments p
+    where p.organization_id = p_organization_id
+      and p.method = p_method
+      and p.provider_reference = v_ref
+      and p.status = 'confirmed'
+  ) then
+    raise exception 'Payment reference already recorded' using errcode = '23505';
+  end if;
+
+  v_new_paid := v_charge.amount_paid + p_amount;
+  insert into public.payments (
+    organization_id, rent_charge_id, tenant_id, amount, currency,
+    method, status, provider_reference, paid_at, recorded_by, notes
+  ) values (
+    p_organization_id, p_rent_charge_id, v_tenant_id, p_amount, 'KES',
+    p_method, 'confirmed', v_ref, p_paid_at, v_user_id,
+    concat_ws(' · ', nullif(btrim(p_received_from), ''), nullif(btrim(p_notes), ''),
+      'Manually recorded by landlord')
+  ) returning id into v_payment_id;
+
+  update public.rent_charges
+  set amount_paid = v_new_paid,
+      status = case when v_new_paid >= v_charge.amount then 'paid' else 'partially_paid' end,
+      updated_at = now()
+  where id = v_charge.id and organization_id = p_organization_id;
+  return v_payment_id;
+end;
+$function$;
+
+create or replace function public.confirm_mpesa_sandbox_payment(
+  p_checkout_id text,
+  p_receipt text,
+  p_paid_amount numeric
+)
+returns text
+language plpgsql
+security definer
+set search_path = 'pg_catalog', 'public'
+as $function$
+declare
+  v_payment public.payments%rowtype;
+  v_charge public.rent_charges%rowtype;
+  v_pending numeric := 0;
+  v_new_paid numeric;
+begin
+  select * into v_payment
+  from public.payments
+  where provider_checkout_id = p_checkout_id
+    and method = 'mpesa'
+  for update;
+
+  if not found then
+    return 'unmatched';
+  end if;
+  if v_payment.status <> 'pending' then
+    return 'duplicate';
+  end if;
+
+  if p_paid_amount is null or p_paid_amount <> v_payment.amount
+     or p_receipt is null or length(p_receipt) = 0 then
+    update public.payments
+    set status = 'failed', notes = 'Daraja callback amount or receipt did not match.'
+    where id = v_payment.id;
+    return 'mismatch';
+  end if;
+
+  select * into v_charge
+  from public.rent_charges
+  where id = v_payment.rent_charge_id
+    and organization_id = v_payment.organization_id
+  for update;
+
+  if not found then
+    raise exception 'Rent charge not found for M-Pesa payment';
+  end if;
+
+  select coalesce(sum(p.amount), 0) into v_pending
+  from public.payments p
+  where p.organization_id = v_payment.organization_id
+    and p.rent_charge_id = v_payment.rent_charge_id
+    and p.status = 'pending'
+    and p.id <> v_payment.id;
+
+  if v_payment.amount > (v_charge.amount - v_charge.amount_paid - v_pending) then
+    update public.payments
+    set status = 'failed',
+        notes = 'Daraja callback arrived after the unreserved rent balance was consumed.'
+    where id = v_payment.id;
+    return 'balance_conflict';
+  end if;
+
+  if exists (
+    select 1 from public.payments p
+    where p.method = 'mpesa'
+      and p.provider_reference = p_receipt
+      and p.status = 'confirmed'
+      and p.id <> v_payment.id
+  ) then
+    update public.payments
+    set status = 'failed', notes = 'Daraja receipt was already recorded.'
+    where id = v_payment.id;
+    return 'duplicate_receipt';
+  end if;
+
+  v_new_paid := v_charge.amount_paid + v_payment.amount;
+  update public.rent_charges
+  set amount_paid = v_new_paid,
+      status = case when v_new_paid >= v_charge.amount then 'paid' else 'partially_paid' end,
+      updated_at = now()
+  where id = v_charge.id;
+
+  update public.payments
+  set status = 'confirmed',
+      provider_reference = p_receipt,
+      paid_at = now(),
+      notes = 'Daraja sandbox callback verified.'
+  where id = v_payment.id;
+
+  return 'confirmed';
+end;
+$function$;
