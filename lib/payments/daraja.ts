@@ -87,6 +87,11 @@ function loadConfig(): DarajaConfig {
   };
 }
 
+export function assertDarajaConfigured(): void {
+  // Validate all server-side credentials and callback settings before creating a pending ledger row.
+  loadConfig();
+}
+
 function normalizeKenyanPhone(input: string): string {
   const digits = input.replace(/[\s()+-]/g, "");
   const normalized = digits.startsWith("0")
