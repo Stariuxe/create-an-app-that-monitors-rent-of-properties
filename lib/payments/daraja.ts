@@ -64,9 +64,16 @@ function loadConfig(): DarajaConfig {
   }
 
   const callbackUrl = required("MPESA_CALLBACK_URL");
+  const callbackToken = required("MPESA_SUBSCRIPTION_CALLBACK_TOKEN");
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(callbackToken)) {
+    throw new Error("Subscription callback token must be a high-entropy URL-safe value");
+  }
   const parsedCallbackUrl = new URL(callbackUrl);
   if (parsedCallbackUrl.protocol !== "https:") {
     throw new Error("M-Pesa callback URL must use HTTPS");
+  }
+  if (parsedCallbackUrl.pathname !== `/api/subscriptions/mpesa/callback/${callbackToken}` || parsedCallbackUrl.search || parsedCallbackUrl.hash) {
+    throw new Error("M-Pesa callback URL does not match the dedicated subscription callback token");
   }
 
   return {
