@@ -166,6 +166,7 @@ create or replace function public.complete_subscription_payment(
   p_receipt_number text,
   p_paid_amount integer,
   p_paid_phone text,
+  p_merchant_shortcode text,
   p_callback_payload jsonb
 )
 returns text
@@ -196,6 +197,7 @@ begin
   if p_paid_amount is null or p_paid_amount <> v_payment.amount_kes
      or p_receipt_number is null or char_length(btrim(p_receipt_number)) < 6
      or v_phone <> v_payment.phone_number
+     or p_merchant_shortcode is distinct from v_payment.merchant_shortcode
      or v_payment.expires_at < v_now then
     update private.subscription_payments
     set status = 'review', callback_payload = p_callback_payload
@@ -241,7 +243,7 @@ begin
 end;
 $function$;
 
-revoke all on function public.complete_subscription_payment(text,text,integer,text,jsonb) from public, anon, authenticated;
+revoke all on function public.complete_subscription_payment(text,text,integer,text,text,jsonb) from public, anon, authenticated;
 grant execute on function public.complete_subscription_payment(text,text,integer,text,jsonb) to service_role;
 
 create or replace function public.fail_subscription_payment(
