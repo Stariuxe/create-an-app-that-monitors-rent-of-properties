@@ -77,7 +77,7 @@ export default function SubscriptionCheckout({
         <p style={{ color: "#b8d8c8", fontSize: 11, letterSpacing: 2, fontWeight: 800, marginTop: 0 }}>FOUNDING LANDLORD OFFER</p>
         <h2 style={{ fontSize: 26, margin: "8px 0" }}>{plans[0]?.display_name || "Founding Landlord"}</h2>
         <p style={{ fontSize: 38, fontWeight: 800, letterSpacing: -1, margin: "12px 0 4px" }}>KES {Number(plans[0]?.price_kes ?? 1500).toLocaleString("en-KE")}<span style={{ fontSize: 14, fontWeight: 500, color: "#c8d8d0" }}> / {plans[0]?.duration_days ?? 30} days</span></p>
-        <p style={{ color: "#d5e4dc", lineHeight: 1.65, fontSize: 14 }}>A simple monthly starting offer for landlords managing their properties with PropertyOS AI.</p>
+        <p style={{ color: "#d5e4dc", lineHeight: 1.65, fontSize: 14 }}>A simple monthly starting offer for {organizationName}, with the core tools to manage your portfolio.</p>
         <ul style={{ color: "#e1eee7", paddingLeft: 20, lineHeight: 1.9, fontSize: 14 }}>
           <li>Property and unit records</li>
           <li>Tenant, lease and rent tracking</li>
