@@ -11,6 +11,7 @@ const sections = [
   { label: "M-Pesa", href: "/dashboard/operations#mpesa", icon: "◉" },
   { label: "Portfolio intelligence", href: "/dashboard/portfolio", icon: "⌁" },
   { label: "Wellbeing & repairs", href: "/dashboard/wellbeing", icon: "⌂" },
+  { label: "Subscription & billing", href: "/dashboard/billing", icon: "▣" },
   { label: "Settings", href: "/dashboard/settings", icon: "⚙" },
 ];
 
