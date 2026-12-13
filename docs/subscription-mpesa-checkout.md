@@ -38,3 +38,25 @@ A QR must encode the hosted billing URL, not a personal phone number or raw merc
 - The migration is additive and separate from tenant rent/payment tables.
 - Before live collection, complete sandbox end-to-end tests for success, cancellation, malformed callbacks, wrong amount/phone/shortcode, duplicate callbacks, concurrent callbacks, and ambiguous timeout reconciliation.
 - Confirm the final pricing offer, legal/tax treatment, customer terms, refund policy, and support contact before public sales.
+
+
+## Netlify and Cloudflare hosting
+
+### Netlify
+- This repository includes `netlify.toml` with the Next.js adapter plugin, Node.js 20, and `npm run build`.
+- In Netlify, import the existing GitHub repository `Stariuxe/create-an-app-that-monitors-rent-of-properties`.
+- For the first verification deployment, select branch `feat/propertyos-subscription-mpesa-foundation`; keep it as a Deploy Preview, not the production domain.
+- Keep the build command as `npm run build`. Do not override the Next.js publish directory or disable the Next.js adapter.
+- Add the existing Supabase public URL and anon/publishable key as Netlify environment variables for the preview context. Add server-only Supabase service credentials and M-Pesa sandbox credentials only as encrypted/server-side variables; never use `NEXT_PUBLIC_*` for secrets.
+- Do not copy Vercel secrets into Netlify until their exact names and environment scopes are checked. Keep live payments disabled.
+
+### Cloudflare
+- Use Cloudflare for DNS and edge protection only after confirming the current domain zone and existing records.
+- Preserve all existing MX, TXT, DKIM, SPF, DMARC, and verification records. Do not change nameservers or delete records blindly.
+- Once Netlify provides the site's assigned hostname, create a DNS CNAME for the intended web host (for example, `www`) to that exact Netlify hostname and enable proxying only after SSL and host routing are verified.
+- For an apex/root domain, use Netlify's documented apex-domain instructions rather than inventing a CNAME target.
+- Add the custom domain to Netlify and wait for its TLS certificate before routing customer traffic.
+- Keep the existing Vercel domain/alias available as rollback until Netlify routes, authentication, server functions, callbacks, and Supabase connectivity have been tested.
+
+### Migration status
+Netlify and Cloudflare account inspection and configuration have not yet been performed. The Git repository is prepared, but the account connection, DNS changes, production cutover, and end-to-end smoke tests remain outstanding.
