@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createSupabaseAdmin } from "@supabase/supabase-js";
 import { createClient as createUserClient } from "@/lib/supabase/server";
-import { initiateStkPush } from "@/lib/payments/daraja";
+import { assertDarajaConfigured, initiateStkPush } from "@/lib/payments/daraja";
 
 export const runtime = "nodejs";
 
@@ -52,6 +52,12 @@ export async function POST(request: NextRequest) {
   const shortcode = process.env.MPESA_SHORTCODE;
   if (!supabaseUrl || !serviceKey || !shortcode) {
     return jsonError("Subscription payments are not configured yet", 503);
+  }
+
+  try {
+    assertDarajaConfigured();
+  } catch {
+    return jsonError("Subscription payment setup is incomplete. No payment was created.", 503);
   }
 
   const admin = createSupabaseAdmin(supabaseUrl, serviceKey, {
