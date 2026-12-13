@@ -149,7 +149,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+  if current_setting('request.jwt.claim.role', true) is distinct from 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
   if p_merchant_request_id is null or p_checkout_request_id is null then
@@ -188,7 +188,7 @@ declare
   v_end timestamptz;
   v_phone text;
 begin
-  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+  if current_setting('request.jwt.claim.role', true) is distinct from 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
 
@@ -269,7 +269,7 @@ as $function$
 declare
   v_payment private.subscription_payments%rowtype;
 begin
-  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+  if current_setting('request.jwt.claim.role', true) is distinct from 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
   select * into v_payment
@@ -300,7 +300,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+  if current_setting('request.jwt.claim.role', true) is distinct from 'service_role' then
     raise exception 'Service role required' using errcode = '42501';
   end if;
   update private.subscription_payments
