@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 type DarajaEnvironment = "sandbox" | "production";
 type StkTransactionType = "CustomerPayBillOnline" | "CustomerBuyGoodsOnline";
 
@@ -222,7 +220,3 @@ export async function initiateStkPush(
   };
 }
 
-/** Stable, non-reversible fingerprint for correlating phone values in logs. */
-export function paymentPhoneFingerprint(phone: string): string {
-  return createHash("sha256").update(normalizeKenyanPhone(phone)).digest("hex").slice(0, 12);
-}
