@@ -49,6 +49,9 @@ create index if not exists subscription_payments_org_created_idx
 create index if not exists subscription_payments_pending_idx
   on private.subscription_payments (expires_at)
   where status in ('pending','reconciliation_required');
+create unique index if not exists subscription_one_unresolved_payment_per_org
+  on private.subscription_payments (organization_id)
+  where status in ('pending','reconciliation_required');
 
 revoke all on table private.subscription_plans,
   private.organization_subscriptions, private.subscription_payments
@@ -102,7 +105,6 @@ begin
     select 1 from private.subscription_payments
     where organization_id = p_organization_id
       and status in ('pending','reconciliation_required')
-      and expires_at > now()
   ) then
     raise exception 'A subscription payment is already pending reconciliation' using errcode = '23505';
   end if;
