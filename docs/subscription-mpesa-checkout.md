@@ -2,42 +2,39 @@
 
 ## Current status
 
-The branch `feat/propertyos-subscription-mpesa-foundation` adds a server-only Daraja STK Push adapter, an authenticated checkout API, an isolated subscription payment callback, and an additive SQL migration for a private subscription ledger. It is still not live or customer-ready: the migration is not applied, plans have no approved prices, and the merchant account is not verified.
+The subscription billing foundation is applied to the connected Supabase Production database. The database contains a private subscription ledger, an active KES 1,500 / 30-day Founding Landlord plan, authenticated catalog/status RPCs, and a separate payment callback path. The customer billing page and checkout form are implemented on this branch.
 
-The existing callback route under `app/api/payments/mpesa/callback/[token]/route.ts` reconciles the existing `payments` flow through `confirm_mpesa_sandbox_payment`. It is sandbox-oriented and must not be reused as proof of a subscription payment or silently changed to production behavior.
+The latest GitHub Actions TypeScript validation and production build passed for the backend foundation. The customer billing UI and follow-up migration still require a fresh CI run. No live payment has been attempted.
 
-## Required next implementation
+The existing callback route under `app/api/payments/mpesa/callback/[token]/route.ts` remains separate and must not be reused as proof of a subscription payment.
 
-1. Inspect the deployed Supabase schema and RLS policies before writing migrations. The repository migration history is not a complete representation of the deployed database; do not run a blanket `db push`.
-2. Add a separate subscription payment ledger. Do not mix subscription charges with tenant rent payments.
-3. Add server-side checkout that authenticates the customer, looks up a server-owned plan and price, creates a pending immutable payment row, and then calls `initiateStkPush`.
-4. Persist the Daraja `MerchantRequestID` and `CheckoutRequestID` against that pending row. Do not create another prompt automatically after a timeout; reconcile the existing request first.
-5. Add a dedicated, high-entropy callback URL token and callback handler for subscription payments. Validate the provider request ID, result code, amount, shortcode, account reference, receipt, and phone against the stored pending transaction.
-6. Make callback processing transactional and idempotent. A duplicate callback must not double-extend a subscription. A callback must never select a plan, user, or amount from untrusted client input.
-7. Add status polling/reconciliation for ambiguous provider outcomes, an audit trail, and customer receipts.
-8. Add automated tests for success, cancellation, timeout, malformed callbacks, wrong amount/reference/phone/shortcode, duplicate/replayed callbacks, and concurrent callbacks.
+## Merchant and environment requirements
 
-## Daraja configuration
+- Keep `MPESA_ENVIRONMENT=sandbox` until the production Till/PayBill and Daraja credentials are verified.
+- `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_CALLBACK_URL`, and `MPESA_SUBSCRIPTION_CALLBACK_TOKEN` must be server-only.
+- `MPESA_CALLBACK_URL` must be an HTTPS URL ending in `/api/subscriptions/mpesa/callback/<high-entropy-token>`.
+- Production remains blocked unless `MPESA_LIVE_PAYMENTS_ENABLED=true`; do not enable it until Safaricom has verified production credentials and settlement details and the owner has explicitly approved live billing.
+- Keep Preview and Production credentials isolated. Never put secrets in `NEXT_PUBLIC_*` variables.
 
-The adapter reads these server-only environment variables:
+## Customer flow
 
-- `MPESA_ENVIRONMENT=sandbox` (default; keep this for development and Preview)
-- `MPESA_CONSUMER_KEY`
-- `MPESA_CONSUMER_SECRET`
-- `MPESA_SHORTCODE`
-- `MPESA_PASSKEY`
-- `MPESA_CALLBACK_URL` (HTTPS-only URL for `/api/subscriptions/mpesa/callback/<high-entropy-token>`)\n- `MPESA_SUBSCRIPTION_CALLBACK_TOKEN` (separate random token, at least 32 characters; never reuse the rent callback token)
-- `MPESA_TRANSACTION_TYPE=CustomerPayBillOnline` (or the supported Buy Goods type when the merchant account requires it)
+1. Signed-in landlord/property manager opens `/dashboard/billing`.
+2. The app loads the active server-owned subscription catalog and current subscription status.
+3. Customer enters their M-Pesa number and submits checkout.
+4. The server checks membership and the stored plan price, records a pending subscription payment, and requests STK Push.
+5. Customer approves the prompt on their phone.
+6. The token-protected callback matches the stored CheckoutRequestID and verifies amount, phone, shortcode, receipt, expiry, and plan before activating the subscription.
+7. Duplicate callbacks do not double-extend a subscription.
 
-Production is additionally blocked unless `MPESA_LIVE_PAYMENTS_ENABLED=true`. Do not set this flag until Safaricom has issued and verified the production merchant shortcode, passkey, production app credentials, callback reachability, and settlement details, and the owner has explicitly approved live billing. Keep Production and Preview credentials separate. Never expose these values through `NEXT_PUBLIC_*` variables.
+## QR code
 
-## Current API endpoints\n\n- `POST /api/subscriptions/checkout`: signed-in organization staff only; creates a pending record and requests STK Push using a server-priced plan.\n- `POST /api/subscriptions/mpesa/callback/[token]`: dedicated Daraja callback; confirms or rejects payment through service-role-only database functions.\n\n## QR code
+A QR must encode the hosted billing URL, not a personal phone number or raw merchant number. The recommended authenticated destination is `https://propertyosai.cc.cd/dashboard/billing`; users who are not signed in will be sent through login first. Do not publish the QR for payment collection until the live merchant account and live callback have been verified. Scanning a QR alone never grants an upgrade.
 
-The QR should encode the verified PropertyOS hosted checkout URL, not a personal mobile number or raw merchant number. Customers should sign in, select a plan, and initiate an authenticated checkout. A scan alone must never grant an upgrade. Do not publish a QR until the checkout URL and production merchant account are verified.
+## Operational safeguards and remaining tests
 
-## Important limitations
-
-- An STK Push API acceptance is not proof that money was paid.
-- A browser redirect or customer screenshot is not proof of payment.
-- Do not retry a timed-out STK Push blindly; first reconcile the provider request.
-- Do not deploy live payment processing until the dedicated subscription ledger and callback are implemented and tested against the verified merchant sandbox/production credentials.
+- STK Push acceptance is not proof of payment.
+- Browser redirects or screenshots are not proof of payment.
+- Timeouts are held for reconciliation; do not blindly retry.
+- The migration is additive and separate from tenant rent/payment tables.
+- Before live collection, complete sandbox end-to-end tests for success, cancellation, malformed callbacks, wrong amount/phone/shortcode, duplicate callbacks, concurrent callbacks, and ambiguous timeout reconciliation.
+- Confirm the final pricing offer, legal/tax treatment, customer terms, refund policy, and support contact before public sales.
