@@ -94,9 +94,9 @@ export default function Home() {
         <div className="hero-copy">
           <div className="kicker"><span className="kicker-line" /> PROPERTY MANAGEMENT, REIMAGINED</div>
           <h1>Own the details.<br /><em>See the bigger</em> <span>picture.</span></h1>
-          <p className="hero-description">A clearer way to manage your rental portfolio. Bring properties, tenants, leases and rent workflows into one intelligent workspace.</p>
-          <div className="hero-actions"><a className="button button-primary" href="/signup">Create your account <span>↗</span></a><a className="text-link" href="#platform">Explore the portfolio tools <span>↓</span></a></div>
-          <div className="hero-proof"><div className="proof-avatars"><i>✦</i><i>⌂</i><i>◈</i></div><div><b>Made for modern landlords</b><small>Designed with rental operations in mind</small></div></div>
+          <p className="hero-description">A calmer, clearer way to run your rental portfolio. Bring properties, tenants, lease details and rent records into one organised workspace — and spend less time piecing the picture together.</p>
+          <div className="hero-actions"><a className="button button-primary" href="/signup">Create your account <span>↗</span></a><a className="text-link" href="#platform">See how the platform works <span>↓</span></a></div>
+          <div className="hero-proof"><div className="proof-avatars"><i>✦</i><i>⌂</i><i>◈</i></div><div><b>Designed for real rental operations</b><small>Kenya-first · Landlords · Property managers</small></div></div>
         </div>
         <BuildingScene />
         <div className="hero-bottom"><span>01 / A BETTER WAY TO MANAGE</span><span>SCROLL TO EXPLORE ↓</span><span>KENYA · BUILT FOR GROWTH</span></div>
@@ -108,7 +108,7 @@ export default function Home() {
       </section>
 
       <section className="platform-section" id="platform">
-        <div className="section-heading"><div><div className="section-index">[ THE PLATFORM ]</div><h2>One workspace.<br /><em>Every moving part.</em></h2></div><p>From the first unit to the monthly numbers, bring the essential parts of property management into clearer view.</p></div>
+        <div className="section-heading"><div><div className="section-index">[ THE PLATFORM ]</div><h2>One workspace.<br /><em>Every moving part.</em></h2></div><p>From your first unit to your monthly rent picture, bring the essential parts of property management into one considered workflow.</p></div>
         <DashboardPreview />
         <div className="dashboard-note"><span className="note-line" /> A look at the experience we’re building. Figures shown are illustrative, not live data.</div>
         <div className="feature-grid">{features.map((f)=><article className="feature-card" key={f.number}><div className="feature-top"><span>{f.number} / 04</span><span className="feature-icon">{f.icon}</span></div><h3>{f.title}</h3><p>{f.text}</p><a href="#pilot" aria-label={"Ask about "+f.title}>Explore capability <span>↗</span></a></article>)}</div>
