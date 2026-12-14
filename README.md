@@ -5,7 +5,7 @@ A responsive cinematic marketing website for PropertyOS AI, a Kenya-first proper
 ## Experience
 - Architectural hero scene built with CSS (no WebGL dependency).
 - Editorial product story, dashboard concept preview, feature overview and workflow.
-- Pilot interest form interaction (client-side demo only; not connected to a backend).
+- Invitation-only pilot CTA; enquiries are directed to the published team email (no non-persistent fake lead form).
 - FAQ accordion and responsive navigation.
 - Reduced-motion support and semantic HTML.
 
@@ -23,7 +23,7 @@ npm run dev
 Open http://localhost:3000.
 
 ## Production readiness
-1. Connect the pilot form to a secure backend or approved form provider; add server-side validation, spam protection and consent handling.
+1. Before collecting pilot applications, implement a secure lead-intake backend with server-side validation, spam protection, consent records and a clear retention policy. Until then, the site only provides an email contact link.
 2. Add a real privacy notice, terms and company contact details.
 3. Replace sample dashboard values with verified product data only when the product backend is ready. Current values are illustrative.
 4. Confirm feature availability before publishing. Tenant portal, M-Pesa, automated reminders and AI insights are planned, not represented as live.
