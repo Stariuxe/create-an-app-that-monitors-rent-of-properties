@@ -2,6 +2,13 @@
 
 This checklist records the operator actions required before inviting real landlords. It does not authorize production deployment, payment activation, account creation, or collection of customer data.
 
+## Current runtime evidence
+
+- The production liveness endpoint `https://propertyosai.cc.cd/api/health` returned HTTP 200 with `{"status":"ok","service":"propertyos-ai-web"}` during the 14 December 2026 read-only check.
+- This is an application-process liveness check only. It does not test Supabase, Auth, database permissions, customer workflows, or payment providers.
+- The primary homepage and the Gamma Vercel homepage returned HTTP 429 during that check. Treat this as an availability/rate-limit blocker for public browser verification; do not interpret a healthy liveness endpoint as proof that customer pages are usable.
+- Do not repeatedly hammer the homepage to work around 429 responses. Check Vercel/CDN rate-limiting and deployment protection settings through an authorized owner, without weakening security controls.
+
 ## Current known blockers
 
 - The public pilot-interest form is a client-side demo and is not connected to a backend. Do not advertise it as a working enquiry channel.
