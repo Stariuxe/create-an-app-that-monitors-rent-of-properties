@@ -99,3 +99,21 @@ Supabase's current workflow guidance:
 Do not accept real tenant/property records or call the system customer-ready
 until the full migration chain can be replayed in a disposable environment and
 the remaining auth, RLS, privacy, backup, monitoring, and support gates pass.
+
+
+## Read-only recheck — 2026-12-16
+
+The earlier 33-row ledger snapshot above is superseded by a fresh read-only
+Supabase connector result on 2026-12-16. The live ledger now contains **35
+versions**, with two additional applied subscription migrations:
+
+| Version | Name |
+|---|---|
+| 20261213123305 | add_subscription_billing_foundation |
+| 20261213123404 | add_subscription_customer_checkout |
+
+The latest applied version is now `20261213123404`. This updates the live
+ledger count only; it does not establish that all 35 original SQL files are
+present in Git or that a clean database can replay them. The migration-chain
+reconciliation blocker remains open. No production schema or ledger changes
+were made during this recheck.
