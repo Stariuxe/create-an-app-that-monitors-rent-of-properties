@@ -117,3 +117,29 @@ ledger count only; it does not establish that all 35 original SQL files are
 present in Git or that a clean database can replay them. The migration-chain
 reconciliation blocker remains open. No production schema or ledger changes
 were made during this recheck.
+
+
+## Branch inventory recheck — 2026-12-16
+
+A direct GitHub Contents API inventory confirms the following repository state:
+
+| Ref | SQL files under `supabase/migrations` |
+|---|---:|
+| `main` | 6 |
+| `codex/nodejs-middleware-runtime` (PR #44 base) | 6 |
+| `release/propertyos-pilot-hardening-20261213` (PR #56 head) | 7 |
+| `recovery/restore-supabase-migration-history` | 20 |
+
+The recovery branch contains the 14 early migration files and three lease/unit migrations, plus three wellbeing migrations whose filenames use timestamps different from the live ledger. It still omits the live migration `20261118071528_create_secure_pilot_leads`, the portfolio/payment-method and workspace-activity migration series, the identity-verification lifecycle entries, and the two applied subscription migrations. The current hardening branch contains only the six files from the base plus the proposed payment-guard migration; it does not include the recovery branch's 14 early SQL files.
+
+This inventory supersedes any implication that the current hardening branch itself contains the 20-file recovery set. The recovery branch is a separate ref and is not merged into PR #56.
+
+### Required recovery work
+
+1. Preserve the current hardening branch and production unchanged.
+2. Recover each missing SQL file from the original commits, release artifacts, or a verified schema-only backup.
+3. Reconcile the wellbeing migration timestamp mismatch using verified SQL effects, not filename renaming alone.
+4. Add the recovered, ordered chain to a dedicated recovery pull request.
+5. Run the complete migration chain against a disposable PostgreSQL/Supabase database and compare schema objects before any release decision.
+
+A GitHub code search for the four representative missing migration versions returned no matches on the default branch. This is not proof that the SQL never existed; it means further recovery must use commit/tree history or approved backups rather than reconstructing SQL from migration names.
