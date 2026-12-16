@@ -107,6 +107,30 @@ export async function POST(request: NextRequest) {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
 
+  // Check tenant identity before creating or marking any Auth invitation.
+  // A landlord request for an existing tenant email must not leave behind a
+  // privileged landlord invitation as a side effect of returning a conflict.
+    const escapedEmailPattern = email.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+    const { data: tenantMatches, error: tenantLookupError } = await admin
+      .from("tenants")
+      .select("id,email,auth_user_id")
+      .ilike("email", escapedEmailPattern)
+      .limit(2);
+
+    if (tenantLookupError) {
+      console.error("PropertyOS landlord/tenant identity check failed:", tenantLookupError.code);
+      return json(503, { error: "The account ownership check is temporarily unavailable." });
+    }
+
+    const exactTenantMatches = (tenantMatches ?? []).filter(
+      (candidate) => normalizeEmail(candidate.email) === email
+    );
+    if (exactTenantMatches.length > 0) {
+      return json(409, {
+        error: "This email is associated with a tenant record. Send the tenant invitation from that tenant's property workspace instead.",
+      });
+    }
+
   let invitedUser: AuthAdminUser | null;
   let invitationSent = false;
   try {
@@ -151,27 +175,6 @@ export async function POST(request: NextRequest) {
         invitedUser = marked.user as AuthAdminUser;
         invitationSent = true;
       }
-    }
-
-    const escapedEmailPattern = email.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
-    const { data: tenantMatches, error: tenantLookupError } = await admin
-      .from("tenants")
-      .select("id,email,auth_user_id")
-      .ilike("email", escapedEmailPattern)
-      .limit(2);
-
-    if (tenantLookupError) {
-      console.error("PropertyOS landlord/tenant identity check failed:", tenantLookupError.code);
-      return json(503, { error: "The account ownership check is temporarily unavailable." });
-    }
-
-    const exactTenantMatches = (tenantMatches ?? []).filter(
-      (candidate) => normalizeEmail(candidate.email) === email
-    );
-    if (exactTenantMatches.length > 0) {
-      return json(409, {
-        error: "This email is associated with a tenant record. Send the tenant invitation from that tenant's property workspace instead.",
-      });
     }
 
     const { data: organizationId, error: provisionError } = await admin.rpc(
