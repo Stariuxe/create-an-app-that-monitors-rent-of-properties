@@ -364,10 +364,12 @@ select 'tenant payment read-isolation assertions passed' as result;
 
 -- Invitation-only landlord provisioning is service-role-only and idempotent.
 reset role;
-insert into auth.users (id, email, invited_at, raw_user_meta_data) values
-  ('00000000-0000-0000-0000-000000000015', 'invited-owner@example.test', now(), '{"propertyos_invitation_role":"landlord"}'),
-  ('00000000-0000-0000-0000-000000000016', 'uninvited-owner@example.test', null, '{}'),
-  ('00000000-0000-0000-0000-000000000017', 'tenant-invite@example.test', now(), '{}');
+insert into auth.users (id, email, invited_at, raw_user_meta_data, raw_app_meta_data) values
+  -- A marker in user-editable metadata alone must never authorize landlord provisioning.
+  ('00000000-0000-0000-0000-000000000015', 'invited-owner@example.test', now(), '{}', '{"propertyos_invitation_role":"landlord"}'),
+  ('00000000-0000-0000-0000-000000000016', 'uninvited-owner@example.test', null, '{}', '{}'),
+  ('00000000-0000-0000-0000-000000000017', 'tenant-invite@example.test', now(), '{}', '{}'),
+  ('00000000-0000-0000-0000-000000000018', 'spoofed-metadata@example.test', now(), '{"propertyos_invitation_role":"landlord"}', '{}');
 
 set role authenticated;
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000015"}';
@@ -436,7 +438,15 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $$;
+  begin
+    perform public.provision_invited_landlord_workspace(
+      '00000000-0000-0000-0000-000000000018', 'Spoofed Metadata Workspace'
+    );
+    raise exception 'User-editable metadata must not authorize landlord provisioning';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
 
 reset role;
 select 'invitation-only landlord provisioning assertions passed' as result;
