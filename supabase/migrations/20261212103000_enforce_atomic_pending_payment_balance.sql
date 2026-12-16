@@ -207,7 +207,7 @@ begin
     raise exception 'Workspace name must be between 2 and 100 characters' using errcode = '22023';
   end if;
 
-  select u.invited_at, u.raw_user_meta_data ->> 'propertyos_invitation_role'
+  select u.invited_at, u.raw_app_meta_data ->> 'propertyos_invitation_role'
     into v_invited_at, v_invitation_role
   from auth.users u
   where u.id = p_user_id;
