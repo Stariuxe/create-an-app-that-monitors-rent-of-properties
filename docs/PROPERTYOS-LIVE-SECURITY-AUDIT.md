@@ -132,3 +132,32 @@ The live database remains exposed to the policies and grants above until a
 reviewed migration is applied. Do not accept real customer data or describe
 production as customer-ready before the full migration chain and all access
 tests pass.
+
+
+## Read-only recheck — 2026-12-16
+
+The current live Supabase project status is `ACTIVE_HEALTHY` on PostgreSQL
+17.11. The production migration ledger now contains **35 applied versions**;
+the two later subscription migrations are `20261213123305
+add_subscription_billing_foundation` and `20261213123404
+add_subscription_customer_checkout`. The older 33-version references in this
+audit describe the 2026-12-13 snapshot only. See the migration reconciliation
+document for the refreshed ledger and the still-open clean-replay blocker.
+
+The current Supabase issue check reports no critical-severity findings. It
+continues to report one leaked-password-protection warning and 13
+multiple-permissive-policy warnings. No production policy, Auth setting,
+secret, migration, or customer row was changed during this recheck.
+
+**Plan constraint:** Supabase's current Password Security documentation says
+leaked-password protection is available on the Pro plan and above. If this
+project is on the Free plan, enabling that control requires a plan upgrade;
+do not initiate a paid upgrade without the owner's explicit approval. The
+setting is not exposed through the connected read-only Supabase tools, so it
+remains an owner-side configuration gate. See
+https://supabase.com/docs/guides/auth/password-security.
+
+The hardening branch now has successful CI run **#378** for the latest
+migration-ledger documentation commit. This is still isolated CI evidence,
+not a production migration or a tenant-isolation test against a disposable
+Supabase instance.
