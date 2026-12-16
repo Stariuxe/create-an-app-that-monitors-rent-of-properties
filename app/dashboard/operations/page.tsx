@@ -4,22 +4,40 @@ import { addProperty, addUnit, addTenant, addLease, addRentCharge, startMpesaSan
 const card: React.CSSProperties = {background:"rgba(255,255,255,.68)",backdropFilter:"blur(18px) saturate(150%)",WebkitBackdropFilter:"blur(18px) saturate(150%)",border:"1px solid rgba(255,255,255,.82)",boxShadow:"0 14px 38px rgba(19,44,42,.08),inset 0 1px 0 rgba(255,255,255,.9)",borderRadius:16,padding:22};
 const field: React.CSSProperties = {width:"100%",padding:11,border:"1px solid #cfd9d0",borderRadius:6,marginTop:6,marginBottom:12,background:"#fff",color:"#132c2a"};
 const button: React.CSSProperties = {width:"100%",padding:12,border:0,borderRadius:6,background:"#183b32",color:"#fff",fontWeight:700};
+const REPORT_PAGE_SIZE = 1000;
+
+async function fetchAllRows<T>(query: any): Promise<{ data: T[] | null; error: any }> {
+ const rows: T[] = [];
+ for (let offset = 0; ; offset += REPORT_PAGE_SIZE) {
+  const { data, error } = await query.range(offset, offset + REPORT_PAGE_SIZE - 1);
+  if (error) return { data: null, error };
+  const page = (data ?? []) as T[];
+  rows.push(...page);
+  if (page.length < REPORT_PAGE_SIZE) return { data: rows, error: null };
+ }
+}
+
 export default async function OperationsPage({searchParams}:{searchParams:Promise<{error?:string;success?:string}>}) {
  const params=await searchParams; const supabase=await createClient(); const {data:claims}=await supabase.auth.getClaims(); const userId=claims?.claims?.sub; if(!userId)redirect("/login?next=%2Fdashboard%2Foperations");
  const {data:memberships}=await supabase.from("organization_members").select("organization_id,role,organizations(id,name)").eq("user_id",userId);
  const m=memberships?.find((x:any)=>["landlord","property_manager","accountant","caretaker"].includes(x.role)); const org=m?(Array.isArray(m.organizations)?m.organizations[0]:m.organizations):null;
  if(!org)return <main style={{padding:40,background:"#f3f2ec",minHeight:"100vh",color:"#132c2a"}}><a href="/dashboard">← Dashboard</a><h1>Create your landlord workspace first</h1></main>;
- const [pr,ur,tr,lr,cr,par,ocr]=await Promise.all([
+ const [pr,ur,tr,lr,par]=await Promise.all([
   supabase.from("properties").select("id,name,address,county,property_type").eq("organization_id",org.id).order("created_at",{ascending:false}).limit(200),
   supabase.from("units").select("id,property_id,unit_number,monthly_rent,status").eq("organization_id",org.id).order("unit_number").limit(500),
   supabase.from("tenants").select("id,full_name,email,phone").eq("organization_id",org.id).order("created_at",{ascending:false}).limit(500),
   supabase.from("leases").select("id,unit_id,tenant_id,monthly_rent,start_date,status").eq("organization_id",org.id).eq("status","active").limit(500),
-  supabase.from("rent_charges").select("id,lease_id,billing_period,due_date,amount,amount_paid,status").eq("organization_id",org.id).order("due_date",{ascending:false}).limit(30),
-  supabase.from("payments").select("id,amount,method,status,created_at").eq("organization_id",org.id).order("created_at",{ascending:false}).limit(10),
-  supabase.from("rent_charges").select("id,lease_id,billing_period,due_date,amount,amount_paid,status").eq("organization_id",org.id).in("status",["unpaid","partially_paid"]).order("due_date",{ascending:false}).limit(500)
+  supabase.from("payments").select("id,amount,method,status,created_at").eq("organization_id",org.id).order("created_at",{ascending:false}).limit(10)
  ]);
- const properties=pr.data??[], units=ur.data??[], tenants=tr.data??[], leases=lr.data??[], charges=cr.data??[], payments=par.data??[], openCharges=ocr.data??[];
- const loadErrors=[pr.error,ur.error,tr.error,lr.error,cr.error,par.error,ocr.error].filter(Boolean);
+ // Fetch every rent charge in bounded pages. Headline totals and the M-Pesa
+ // outstanding-charge selector must not silently omit older records.
+ const chargeResult=await fetchAllRows<any>(
+  supabase.from("rent_charges").select("id,lease_id,billing_period,due_date,amount,amount_paid,status")
+   .eq("organization_id",org.id).order("due_date",{ascending:false}).order("id",{ascending:false})
+ );
+ const properties=pr.data??[], units=ur.data??[], tenants=tr.data??[], leases=lr.data??[], charges=chargeResult.data??[], payments=par.data??[];
+ const openCharges=charges.filter((c:any)=>["unpaid","partially_paid"].includes(c.status)&&Number(c.amount)>Number(c.amount_paid));
+ const loadErrors=[pr.error,ur.error,tr.error,lr.error,par.error,chargeResult.error].filter(Boolean);
  const charged=charges.reduce((s:number,x:any)=>s+Number(x.amount),0), received=charges.reduce((s:number,x:any)=>s+Number(x.amount_paid),0);
  const errors:Record<string,string>={access:"Your account is signed in, but the workspace permission check failed. Your landlord membership exists; sign out and sign back in to refresh your session.",property:"Property could not be saved.",unit:"Unit could not be saved. Check the property and rent.",tenant:"Tenant could not be saved.",lease:"Lease could not be saved. Check the selected unit and tenant.",charge:"Rent charge could not be saved.",mpesa_phone:"Enter a valid Kenyan mobile number.",mpesa_charge:"Select a rent charge with an outstanding balance.",mpesa_config:"M-Pesa sandbox is not configured. Ask the administrator to set the sandbox credentials.",mpesa_pending:"A sandbox payment is already pending for this rent charge.",mpesa_start:"Could not start the sandbox payment. Check Daraja credentials and try again."};
  const successes:Record<string,string>={property:"Property added.",unit:"Unit added.",tenant:"Tenant added.",lease:"Lease created.",charge:"Rent charge created.",mpesa:"Sandbox STK prompt requested. Check the test phone."};
