@@ -446,7 +446,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 
 reset role;
 select 'invitation-only landlord provisioning assertions passed' as result;
