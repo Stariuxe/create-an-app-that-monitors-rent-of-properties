@@ -8,7 +8,7 @@ type AuthAdminUser = {
   id: string;
   email?: string;
   invited_at?: string | null;
-  user_metadata?: Record<string, unknown>;
+  app_metadata?: Record<string, unknown>;
 };
 
 function json(status: number, body: Record<string, unknown>) {
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
   try {
     invitedUser = await findUserByEmail(admin, email);
     if (invitedUser && (!invitedUser.invited_at
-      || invitedUser.user_metadata?.propertyos_invitation_role !== "landlord")) {
+      || invitedUser.app_metadata?.propertyos_invitation_role !== "landlord")) {
       return json(409, {
         error: "This email already has an account without a matching landlord pilot invitation. Review it manually before granting workspace access.",
       });
@@ -120,25 +120,35 @@ export async function POST(request: NextRequest) {
 
     if (!invitedUser) {
       const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email, {
-        data: { full_name: fullName, propertyos_invitation_role: "landlord" },
+        data: { full_name: fullName },
         redirectTo,
       });
 
       if (invitationError || !invitation.user) {
         invitedUser = await findUserByEmail(admin, email);
         if (!invitedUser?.invited_at
-          || invitedUser.user_metadata?.propertyos_invitation_role !== "landlord") {
+          || invitedUser.app_metadata?.propertyos_invitation_role !== "landlord") {
           console.error("PropertyOS pilot landlord invitation failed:", invitationError?.code ?? "empty_user");
           return json(502, { error: "The invitation could not be completed. Verify the email and retry." });
         }
       } else {
-        const { data: refreshed, error: refreshError } = await admin.auth.admin.getUserById(invitation.user.id);
-        if (refreshError || !refreshed.user?.invited_at
-          || refreshed.user.user_metadata?.propertyos_invitation_role !== "landlord") {
-          console.error("PropertyOS pilot invitation verification failed:", refreshError?.code ?? "missing_invited_at");
+        // Authorization markers belong in app_metadata: user_metadata is
+        // user-editable and must never grant a privileged workspace role.
+        const { data: marked, error: markerError } = await admin.auth.admin.updateUserById(
+          invitation.user.id,
+          {
+            app_metadata: {
+              ...(invitation.user.app_metadata ?? {}),
+              propertyos_invitation_role: "landlord",
+            },
+          }
+        );
+        if (markerError || !marked.user?.invited_at
+          || marked.user.app_metadata?.propertyos_invitation_role !== "landlord") {
+          console.error("PropertyOS pilot invitation verification failed:", markerError?.code ?? "missing_trusted_invitation_marker");
           return json(502, { error: "The invitation was created but could not yet be verified. Retry safely." });
         }
-        invitedUser = refreshed.user as AuthAdminUser;
+        invitedUser = marked.user as AuthAdminUser;
         invitationSent = true;
       }
     }
