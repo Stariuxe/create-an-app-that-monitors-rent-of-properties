@@ -310,6 +310,9 @@ begin
   if not found then
     raise exception 'Rent charge not found' using errcode = 'P0002';
   end if;
+  if v_charge.status in ('paid', 'waived') then
+    raise exception 'This rent charge cannot accept another payment' using errcode = '23514';
+  end if;
 
   select coalesce(sum(p.amount), 0) into v_pending
   from public.payments p
@@ -402,6 +405,9 @@ begin
   for update;
   if not found then
     raise exception 'Rent charge not found' using errcode = 'P0002';
+  end if;
+  if v_charge.status in ('paid', 'waived') then
+    raise exception 'This rent charge cannot accept another payment' using errcode = '23514';
   end if;
 
   select coalesce(sum(p.amount), 0) into v_pending
@@ -558,12 +564,12 @@ revoke insert, update, delete on table public.payments from anon, authenticated;
 revoke all on function public.record_cash_rent_payment(uuid, uuid, numeric, text, text)
   from public, anon;
 grant execute on function public.record_cash_rent_payment(uuid, uuid, numeric, text, text)
-  to authenticated, service_role;
+  to authenticated;
 
 revoke all on function public.record_manual_rent_payment(uuid, uuid, numeric, text, text, text, text, timestamptz)
   from public, anon;
 grant execute on function public.record_manual_rent_payment(uuid, uuid, numeric, text, text, text, text, timestamptz)
-  to authenticated, service_role;
+  to authenticated;
 
 revoke all on function public.confirm_mpesa_sandbox_payment(text, text, numeric)
   from public, anon, authenticated;
