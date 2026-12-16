@@ -450,3 +450,63 @@ end $$;
 
 reset role;
 select 'invitation-only landlord provisioning assertions passed' as result;
+
+
+-- Regression tests for waived-charge protection and least-privilege RPC grants.
+insert into public.rent_charges (
+  id, organization_id, lease_id, billing_period, due_date, amount, amount_paid, status
+) values (
+  '00000000-0000-0000-0000-00000000001b',
+  '00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000004',
+  date '2026-12-01', date '2026-12-31', 1000, 0, 'waived'
+);
+
+do $$
+begin
+  if has_function_privilege(
+    'service_role',
+    'public.record_cash_rent_payment(uuid,uuid,numeric,text,text)',
+    'EXECUTE'
+  ) then
+    raise exception 'Service role must not execute the user-authenticated cash payment RPC';
+  end if;
+  if has_function_privilege(
+    'service_role',
+    'public.record_manual_rent_payment(uuid,uuid,numeric,text,text,text,text,timestamp with time zone)',
+    'EXECUTE'
+  ) then
+    raise exception 'Service role must not execute the user-authenticated manual payment RPC';
+  end if;
+end $$;
+
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000e"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+do $$
+begin
+  begin
+    perform public.record_cash_rent_payment(
+      '00000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-00000000001b',
+      1, 'Test payer', 'waived-cash'
+    );
+    raise exception 'Expected cash payment against waived charge to be rejected';
+  exception when check_violation then
+    null;
+  end;
+
+  begin
+    perform public.record_manual_rent_payment(
+      '00000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-00000000001b',
+      1, 'bank', 'waived-manual', 'Test payer', 'waived charge', now()
+    );
+    raise exception 'Expected manual payment against waived charge to be rejected';
+  exception when check_violation then
+    null;
+  end;
+end $$;
+reset role;
+
+select 'waived-charge and least-privilege payment RPC assertions passed' as result;
