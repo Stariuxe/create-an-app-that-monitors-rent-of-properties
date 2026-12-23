@@ -22,7 +22,7 @@ test("auth completion redirects are private and non-cacheable", () => {
 
 test("landlord invitation endpoint fails closed in Preview and validates same-origin requests", () => {
   assert.match(invitation, /VERCEL_ENV === "preview"/);
-  assert.match(invitation, /status: 503/);
+  assert.match(invitation, /return json\(503,/);
   assert.match(invitation, /!origin \|\| origin !== request\.nextUrl\.origin/);
 });
 
