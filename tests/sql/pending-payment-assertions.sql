@@ -539,3 +539,39 @@ end $$;
 reset role;
 
 select 'waived-charge and least-privilege payment RPC assertions passed' as result;
+
+-- Cross-organization write isolation: an otherwise valid staff role in one
+-- workspace must not record money against another landlord's workspace.
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000e"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+do $$
+begin
+  begin
+    perform public.record_cash_rent_payment(
+      '00000000-0000-0000-0000-000000000099',
+      '00000000-0000-0000-0000-000000000022',
+      10, 'Landlord A', 'cross-org-attempt-a'
+    );
+    raise exception 'Landlord A must not record payments in landlord B workspace';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000020"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000020';
+do $$
+begin
+  begin
+    perform public.record_cash_rent_payment(
+      '00000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000005',
+      10, 'Landlord B', 'cross-org-attempt-b'
+    );
+    raise exception 'Landlord B must not record payments in landlord A workspace';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+
+select 'cross-organization payment read and write isolation passed' as result;
