@@ -601,23 +601,23 @@ begin
     ) as matrix(table_name, own_id, foreign_id)
   loop
     execute format('select exists (select 1 from public.%I where id = $1)', item.table_name)
-      into visible using item.foreign_id;
+      into visible using item.foreign_id::uuid;
     if visible then
       raise exception 'Landlord A can read landlord B rows in %', item.table_name;
     end if;
     execute format('select exists (select 1 from public.%I where id = $1)', item.table_name)
-      into visible using item.own_id;
+      into visible using item.own_id::uuid;
     if not visible then
       raise exception 'Landlord A cannot read its own rows in %', item.table_name;
     end if;
     execute format('update public.%I set organization_id = organization_id where id = $1', item.table_name)
-      using item.foreign_id;
+      using item.foreign_id::uuid;
     get diagnostics affected = row_count;
     if affected <> 0 then
       raise exception 'Landlord A altered landlord B rows in %', item.table_name;
     end if;
     execute format('delete from public.%I where id = $1', item.table_name)
-      using item.foreign_id;
+      using item.foreign_id::uuid;
     get diagnostics affected = row_count;
     if affected <> 0 then
       raise exception 'Landlord A deleted landlord B rows in %', item.table_name;
@@ -646,12 +646,12 @@ begin
     ) as matrix(table_name, foreign_id, own_id)
   loop
     execute format('select exists (select 1 from public.%I where id = $1)', item.table_name)
-      into visible using item.foreign_id;
+      into visible using item.foreign_id::uuid;
     if visible then
       raise exception 'Landlord B can read landlord A rows in %', item.table_name;
     end if;
     execute format('select exists (select 1 from public.%I where id = $1)', item.table_name)
-      into visible using item.own_id;
+      into visible using item.own_id::uuid;
     if not visible then
       raise exception 'Landlord B cannot read its own rows in %', item.table_name;
     end if;
