@@ -326,14 +326,43 @@ end $$;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000e"}';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
-do $$
+do $
 begin
   if (select count(*) from public.payments) <> 4 then
-    raise exception 'Landlord must be able to read all scoped payment history';
+    raise exception 'Landlord A must read its own scoped payment history only';
   end if;
-end $$;
+  if exists (
+    select 1 from public.payments
+    where id = '00000000-0000-0000-0000-000000000021'
+  ) then
+    raise exception 'Landlord A can read a payment belonging to landlord B';
+  end if;
+end $;
+
+-- Landlord B sees its own payment but cannot enumerate landlord A's records.
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000020"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000020';
+do $
+begin
+  if (select count(*) from public.payments) <> 1 then
+    raise exception 'Landlord B must see only its own organization payment';
+  end if;
+  if not exists (
+    select 1 from public.payments
+    where id = '00000000-0000-0000-0000-000000000021'
+  ) then
+    raise exception 'Landlord B cannot read its own payment';
+  end if;
+  if exists (
+    select 1 from public.payments
+    where organization_id = '00000000-0000-0000-0000-000000000001'
+  ) then
+    raise exception 'Landlord B can read landlord A payment records';
+  end if;
+end $;
 
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
 
 do $$
