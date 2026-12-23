@@ -84,3 +84,19 @@ Because the live helper includes `caretaker`, a caretaker who is a member of an 
 **Release impact: critical authorization blocker until resolved.** The intended role matrix in the pilot regression suite says caretakers must not pass broad staff authorization. The production function does not currently meet that expectation. This is a live production finding only; no production code was changed.
 
 Before changing the helper, validate the actual caretaker product permissions. If caretakers need limited maintenance access, implement a separate narrow helper/policy for that capability rather than treating caretakers as general staff. Then run the full role matrix (landlord, property manager, accountant, caretaker, tenant, platform admin) across every affected table, including read, insert, update, delete and cross-organization attempts. Only after the tests pass in a disposable replay should a reviewed production migration be proposed.
+
+
+## Invitation-only provisioning verification — critical production gap
+
+A read-only privilege/body inspection found that production currently grants `authenticated` EXECUTE on both:
+
+- `public.create_workspace_for_current_user(text)` — a public invoker wrapper; and
+- `private.create_workspace_for_current_user_impl(text)` — a `SECURITY DEFINER` helper.
+
+The private helper only requires a non-null authenticated user and a valid workspace name. If the user has no existing landlord membership, it inserts a new organization and landlord membership. It does not check a trusted invitation marker or administrator authorization. The public wrapper delegates directly to this helper. Therefore the current database still exposes an authenticated self-provisioning path that bypasses the invitation-only design.
+
+The newer pilot invitation route in the hardening branch instead calls `provision_invited_landlord_workspace` using the service-role client. A read-only production catalog lookup found **no such function** in either `public` or `private`. The route's required database RPC is therefore not present in the currently inspected production database. Do not deploy that route until its matching, security-reviewed database function is supplied and tested.
+
+**Release impact: critical.** The pilot test suite's intended assertions (authenticated users cannot execute either legacy function) are not currently true in production. The safe remediation is to revoke authenticated execution of both legacy functions, implement the service-role-only invited-landlord provisioning RPC with server-side checks of trusted invitation metadata and idempotency, then run disposable integration tests proving invited users can be provisioned and ordinary authenticated users cannot self-provision. Verify no legitimate application flow still depends on the legacy RPC before revoking it.
+
+No production grants, functions, user accounts, or workspace records were changed during this inspection.
