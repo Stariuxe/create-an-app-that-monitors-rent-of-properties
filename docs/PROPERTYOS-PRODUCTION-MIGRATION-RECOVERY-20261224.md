@@ -73,3 +73,14 @@ Four archived candidates were read and compared against targeted production cata
 The live PostgREST exposed-schema setting was not available from the SQL catalog query. Therefore the report does **not** claim that the private schema's API exposure configuration has been verified.
 
 **Result:** selected candidate effects are corroborated by live catalog objects; complete candidate-to-production equivalence remains unproven. No migration was executed or promoted.
+
+
+## Authorization impact assessment — staff helper drift
+
+A second targeted catalog query enumerated the live policies that call `private.is_org_staff(organization_id)`. The helper is used by staff policies on leases, maintenance requests, payment collection methods, payments, properties, property concerns, payment instructions, portfolio records, wellbeing reports, reminders, rent charges, tenants, units, and workspace activity logs.
+
+Because the live helper includes `caretaker`, a caretaker who is a member of an organization currently satisfies these staff-policy predicates. This is not merely a naming inconsistency: it can grant caretaker access through the affected RLS policies, including sensitive rent/payment and tenant/property records and staff write operations where the policy command is `ALL`.
+
+**Release impact: critical authorization blocker until resolved.** The intended role matrix in the pilot regression suite says caretakers must not pass broad staff authorization. The production function does not currently meet that expectation. This is a live production finding only; no production code was changed.
+
+Before changing the helper, validate the actual caretaker product permissions. If caretakers need limited maintenance access, implement a separate narrow helper/policy for that capability rather than treating caretakers as general staff. Then run the full role matrix (landlord, property manager, accountant, caretaker, tenant, platform admin) across every affected table, including read, insert, update, delete and cross-organization attempts. Only after the tests pass in a disposable replay should a reviewed production migration be proposed.
