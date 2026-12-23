@@ -20,3 +20,8 @@ test("homepage explains the visitor must send the email and avoids sensitive att
   assert.match(homepage, /Nothing is submitted or stored by this website until you send that email/);
   assert.match(homepage, /Please do not email tenant identity documents or sensitive payment information/);
 });
+
+test("public marketing calls to action route visitors to the pilot enquiry, not open signup", () => {
+  assert.doesNotMatch(homepage, /href="\\/signup"/);
+  assert.match(homepage, /Request pilot access/);
+});
