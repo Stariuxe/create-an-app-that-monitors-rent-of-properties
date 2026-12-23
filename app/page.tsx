@@ -77,7 +77,7 @@ export default function Home() {
         <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}><span /><span /></button>
         <nav className={menuOpen ? "nav-links nav-open" : "nav-links"} aria-label="Main navigation">
           <a href="#platform" onClick={closeMenu}>Platform</a><a href="#how-it-works" onClick={closeMenu}>How it works</a><a href="#why-propertyos" onClick={closeMenu}>Why PropertyOS</a><a href="#faq" onClick={closeMenu}>FAQs</a>
-          <a href="/login" onClick={closeMenu}>Sign in</a><InstallAppButton /><a className="nav-cta" href="/signup" onClick={closeMenu}>Create account <span>↗</span></a>
+          <a href="/login" onClick={closeMenu}>Sign in</a><InstallAppButton /><a className="nav-cta" href="#pilot" onClick={closeMenu}>Request pilot access <span>↗</span></a>
         </nav>
       </header>
 
@@ -87,7 +87,7 @@ export default function Home() {
           <div className="kicker"><span className="kicker-line" /> PROPERTY MANAGEMENT, REIMAGINED</div>
           <h1>Own the details.<br /><em>See the bigger</em> <span>picture.</span></h1>
           <p className="hero-description">A calmer, clearer way to run your rental portfolio. Bring properties, tenants, lease details and rent records into one organised workspace — and spend less time piecing the picture together.</p>
-          <div className="hero-actions"><a className="button button-primary" href="/signup">Create your account <span>↗</span></a><a className="text-link" href="#platform">See how the platform works <span>↓</span></a></div>
+          <div className="hero-actions"><a className="button button-primary" href="#pilot">Request pilot access <span>↗</span></a><a className="text-link" href="#platform">See how the platform works <span>↓</span></a></div>
           <div className="hero-proof"><div className="proof-avatars"><i>✦</i><i>⌂</i><i>◈</i></div><div><b>Designed for real rental operations</b><small>Kenya-first · Landlords · Property managers</small></div></div>
         </div>
         <BuildingScene />
@@ -113,7 +113,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="statement-section"><div className="statement-glow" /><div className="section-index">[ THE PROPERTYOS POINT OF VIEW ]</div><h2>Your properties<br />are an investment.<br /><em>Your systems should<br />work like one.</em></h2><p>Every property. Every tenant. Every detail — in a clearer picture.</p><a className="button button-light" href="/signup">Create your account <span>↗</span></a><div className="statement-coordinate">01°17′S 36°49′E <span>NAIROBI, KENYA</span></div></section>
+      <section className="statement-section"><div className="statement-glow" /><div className="section-index">[ THE PROPERTYOS POINT OF VIEW ]</div><h2>Your properties<br />are an investment.<br /><em>Your systems should<br />work like one.</em></h2><p>Every property. Every tenant. Every detail — in a clearer picture.</p><a className="button button-light" href="#pilot">Request pilot access <span>↗</span></a><div className="statement-coordinate">01°17′S 36°49′E <span>NAIROBI, KENYA</span></div></section>
 
       <section className="pilot-section" id="pilot">
         <div className="pilot-copy"><div className="section-index">[ FIRST ACCESS ]</div><h2>Help shape the<br /><em>future of renting.</em></h2><p>We’re inviting a small group of landlords and property managers to explore the early product, share their workflows and help us build what matters most.</p><div className="pilot-points"><span>✳ Early product access</span><span>✳ Direct feedback channel</span><span>✳ Help shape the roadmap</span></div></div>
@@ -128,7 +128,7 @@ export default function Home() {
         ["How will my information be protected?","Review the Privacy Policy for how the service is intended to handle information. The pilot is still being prepared; do not upload real tenant information until onboarding and security controls have been reviewed."]
       ].map(([q,a],i)=><div className={faqOpen===i?"faq-item faq-active":"faq-item"} key={q}><button onClick={()=>setFaqOpen(faqOpen===i?null:i)} aria-expanded={faqOpen===i}><span>{q}</span><i>{faqOpen===i?"−":"+"}</i></button>{faqOpen===i&&<p>{a}</p>}</div>)}</div></section>
 
-      <footer className="footer"><div className="footer-top"><div><Brand /><p>Property operations,<br />in a clearer perspective.</p></div><div className="footer-links"><div><b>EXPLORE</b><a href="#platform">Platform</a><a href="#how-it-works">How it works</a><a href="#faq">FAQs</a></div><div><b>GET STARTED</b><a href="/signup">Create account</a><a href="/login">Sign in</a><a href="#pilot">Pilot programme</a><a href="mailto:hello@propertyos.ai">hello@propertyos.ai</a></div><div><b>LEGAL</b><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></div></div></div><div className="footer-bottom"><span>© 2026 PROPERTYOS AI. ALL RIGHTS RESERVED.</span><span>EVERY PROPERTY. UNDER CONTROL.</span><span>NAIROBI, KENYA</span></div><p className="legal-note">PropertyOS AI Limited is a proposed company name pending registration approval. Product features described as planned or in development are not represented as currently available.</p></footer>
+      <footer className="footer"><div className="footer-top"><div><Brand /><p>Property operations,<br />in a clearer perspective.</p></div><div className="footer-links"><div><b>EXPLORE</b><a href="#platform">Platform</a><a href="#how-it-works">How it works</a><a href="#faq">FAQs</a></div><div><b>GET STARTED</b><a href="#pilot">Request pilot access</a><a href="/login">Sign in</a><a href="#pilot">Pilot programme</a><a href="mailto:hello@propertyos.ai">hello@propertyos.ai</a></div><div><b>LEGAL</b><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></div></div></div><div className="footer-bottom"><span>© 2026 PROPERTYOS AI. ALL RIGHTS RESERVED.</span><span>EVERY PROPERTY. UNDER CONTROL.</span><span>NAIROBI, KENYA</span></div><p className="legal-note">PropertyOS AI Limited is a proposed company name pending registration approval. Product features described as planned or in development are not represented as currently available.</p></footer>
       </div>
       </main>
     </>
