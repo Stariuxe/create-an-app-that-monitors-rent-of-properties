@@ -22,6 +22,6 @@ test("homepage explains the visitor must send the email and avoids sensitive att
 });
 
 test("public marketing calls to action route visitors to the pilot enquiry, not open signup", () => {
-  assert.doesNotMatch(homepage, /href="\\/signup"/);
+  assert.equal(homepage.includes('href="/signup"'), false);
   assert.match(homepage, /Request pilot access/);
 });
