@@ -59,3 +59,17 @@ A catalog-only inspection was run against the connected production database. No 
 2. Review every authenticated-executable `SECURITY DEFINER` function, including function body, ownership, search path, grants, and role/organization authorization.
 3. Resolve the `is_org_staff` caretaker-role drift against the intended product role matrix; test landlord, property manager, accountant, caretaker, tenant, and cross-organization access using disposable fixtures.
 4. Compare candidate migration DDL with complete production catalog metadata and replay all migrations in a disposable database before promoting any candidate into the executable chain.
+
+
+## Candidate SQL effect spot-check — 2026-12-24
+
+Four archived candidates were read and compared against targeted production catalog evidence. This is a **partial effect comparison**, not a full migration validation:
+
+- `20261123065118__...property_wellbeing_and_maintenance_costs.sql`: production has `property_wellbeing_reports`, the expected period/title constraints, the composite property/organization FK, and the staff-manage policy. The maintenance-cost columns/check constraints still need a complete column-level comparison.
+- `20261123072635__...workspace_activity_payment_instructions_and_concerns.sql`: production has the payment-instructions, property-concerns, and workspace-activity tables, plus organization-scoped concern foreign keys. The trigger/function/index definitions and every policy still need a complete comparison.
+- `20261213123305__...add_subscription_billing_foundation.sql` and `20261213123404__...add_subscription_customer_checkout.sql`: production has the three private subscription tables, the public invoker wrappers for checkout/plan catalog/subscription status, and the private checkout helper. The observed public wrappers are `SECURITY INVOKER`; the private helper performs authentication and organization-staff checks. These are strong structural matches, but they do not establish byte-identical source or prove callback behavior under live credentials.
+- The current private staff helper still includes `caretaker`, which affects the authorization behavior of candidate policies that call it. Do not treat structural matches as security approval.
+
+The live PostgREST exposed-schema setting was not available from the SQL catalog query. Therefore the report does **not** claim that the private schema's API exposure configuration has been verified.
+
+**Result:** selected candidate effects are corroborated by live catalog objects; complete candidate-to-production equivalence remains unproven. No migration was executed or promoted.
