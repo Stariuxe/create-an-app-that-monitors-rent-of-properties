@@ -1,0 +1,28 @@
+name: PropertyOS pilot enquiry regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/page.tsx"
+      - "tests/pilot-enquiry.test.mjs"
+      - ".github/workflows/pilot-enquiry.yml"
+  push:
+    branches:
+      - "codex/propertyos-enquiry-regression-tests-20261223"
+
+permissions:
+  contents: read
+
+jobs:
+  pilot-enquiry:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify pilot enquiry behavior
+        run: node --test tests/pilot-enquiry.test.mjs
