@@ -575,3 +575,87 @@ begin
 end $$;
 
 select 'cross-organization payment read and write isolation passed' as result;
+
+
+-- Cross-organization isolation matrix for landlord-owned application records.
+-- These checks run after the release migration replaces private.is_org_staff.
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000e"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+do $$
+declare
+  item record;
+  visible boolean;
+  affected integer;
+begin
+  for item in
+    select * from (values
+      ('properties','00000000-0000-0000-0000-000000000031','00000000-0000-0000-0000-000000000032'),
+      ('units','00000000-0000-0000-0000-000000000033','00000000-0000-0000-0000-000000000034'),
+      ('tenants','00000000-0000-0000-0000-000000000035','00000000-0000-0000-0000-000000000036'),
+      ('leases','00000000-0000-0000-0000-000000000037','00000000-0000-0000-0000-000000000038'),
+      ('rent_charges','00000000-0000-0000-0000-000000000039','00000000-0000-0000-0000-000000000040'),
+      ('reminders','00000000-0000-0000-0000-000000000041','00000000-0000-0000-0000-000000000042'),
+      ('maintenance_requests','00000000-0000-0000-0000-000000000043','00000000-0000-0000-0000-000000000044'),
+      ('property_wellbeing_reports','00000000-0000-0000-0000-000000000045','00000000-0000-0000-0000-000000000046')
+    ) as matrix(table_name, own_id, foreign_id)
+  loop
+    execute format('select exists (select 1 from public.%I where id = $1)', item.table_name)
+      into visible using item.foreign_id;
+    if visible then
+      raise exception 'Landlord A can read landlord B rows in %', item.table_name;
+    end if;
+    execute format('select exists (select 1 from public.%I where id = $1)', item.table_name)
+      into visible using item.own_id;
+    if not visible then
+      raise exception 'Landlord A cannot read its own rows in %', item.table_name;
+    end if;
+    execute format('update public.%I set organization_id = organization_id where id = $1', item.table_name)
+      using item.foreign_id;
+    get diagnostics affected = row_count;
+    if affected <> 0 then
+      raise exception 'Landlord A altered landlord B rows in %', item.table_name;
+    end if;
+    execute format('delete from public.%I where id = $1', item.table_name)
+      using item.foreign_id;
+    get diagnostics affected = row_count;
+    if affected <> 0 then
+      raise exception 'Landlord A deleted landlord B rows in %', item.table_name;
+    end if;
+  end loop;
+end $$;
+
+-- Reciprocal read isolation: landlord B sees its own workspace and none of A.
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000020"}';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000020';
+do $$
+declare
+  item record;
+  visible boolean;
+begin
+  for item in
+    select * from (values
+      ('properties','00000000-0000-0000-0000-000000000031','00000000-0000-0000-0000-000000000032'),
+      ('units','00000000-0000-0000-0000-000000000033','00000000-0000-0000-0000-000000000034'),
+      ('tenants','00000000-0000-0000-0000-000000000035','00000000-0000-0000-0000-000000000036'),
+      ('leases','00000000-0000-0000-0000-000000000037','00000000-0000-0000-0000-000000000038'),
+      ('rent_charges','00000000-0000-0000-0000-000000000039','00000000-0000-0000-0000-000000000040'),
+      ('reminders','00000000-0000-0000-0000-000000000041','00000000-0000-0000-0000-000000000042'),
+      ('maintenance_requests','00000000-0000-0000-0000-000000000043','00000000-0000-0000-0000-000000000044'),
+      ('property_wellbeing_reports','00000000-0000-0000-0000-000000000045','00000000-0000-0000-0000-000000000046')
+    ) as matrix(table_name, foreign_id, own_id)
+  loop
+    execute format('select exists (select 1 from public.%I where id = $1)', item.table_name)
+      into visible using item.foreign_id;
+    if visible then
+      raise exception 'Landlord B can read landlord A rows in %', item.table_name;
+    end if;
+    execute format('select exists (select 1 from public.%I where id = $1)', item.table_name)
+      into visible using item.own_id;
+    if not visible then
+      raise exception 'Landlord B cannot read its own rows in %', item.table_name;
+    end if;
+  end loop;
+end $$;
+reset role;
+select 'cross-organization property, unit, tenant, lease, rent, reminder, maintenance and wellbeing isolation assertions passed' as result;
