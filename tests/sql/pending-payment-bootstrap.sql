@@ -228,9 +228,19 @@ insert into public.payments (id, organization_id, rent_charge_id, tenant_id, amo
 values ('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-000000000001',
         '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-000000000002', 50, 'cash', 'confirmed');
 
+-- A payment in a different landlord's organization must never be visible to
+-- the first landlord, even when both users know the payment UUID.
+insert into public.payments (id, organization_id, rent_charge_id, tenant_id, amount, method, status)
+values ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000099',
+        '00000000-0000-0000-0000-000000000022', '00000000-0000-0000-0000-000000000023', 125, 'cash', 'confirmed');
+
 insert into public.organization_members (organization_id, user_id, role) values
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'caretaker'),
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000e', 'landlord'),
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000f', 'property_manager'),
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'accountant'),
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000011', 'platform_admin');
+  
+-- A second, independent landlord workspace for cross-organization RLS tests.
+insert into public.organization_members (organization_id, user_id, role) values
+  ('00000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-000000000020', 'landlord');
