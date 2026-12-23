@@ -41,3 +41,21 @@ The 15 candidate files are not yet proven byte-identical to the SQL originally a
 - No production deployment, secrets changes, or live payment test.
 
 **Status: recovery source archive expanded; executable migration chain is not yet verified.**
+
+
+## Read-only live schema comparison — 2026-12-24
+
+A catalog-only inspection was run against the connected production database. No application rows were selected and no database objects were changed.
+
+- The inspected catalog contains 18 tables in `public` and 3 subscription tables in `private`. RLS is enabled on the inspected public tables. The three private subscription tables have RLS disabled, but the `private` schema is not usable by `anon`; `authenticated` has schema usage but has no direct SELECT/INSERT/UPDATE/DELETE privileges on those three tables. This is a meaningful distinction: the tables are not directly granted to authenticated clients, while selected private functions are executable by authenticated users.
+- Fifteen `SECURITY DEFINER` functions were identified across `public` and `private`. The inspected ACLs deny `anon` execution on all fifteen. The five public subscription/M-Pesa helper functions inspected are restricted to `service_role` (and postgres); `complete_subscription_payment` additionally checks the JWT role inside the function. The private workspace/subscription helpers granted to `authenticated` must still be tested for authorization and intended exposure.
+- The live `private.is_org_staff(uuid)` function currently includes the `caretaker` role in its allowed-role list. This differs from the proposed pilot-hardening change described in the repository's newer work, which intended to exclude caretaker and tenant from staff-only access. Treat this as a production-versus-branch drift finding requiring an explicit role-policy decision and isolated regression tests; no live function was changed.
+- The live catalog includes composite organization-scoped foreign keys on several core records, including the property-concern and property-wellbeing relationships. This is evidence of the current schema state, not proof of which historical migration created them. It does not resolve the missing original migration source for `20261123072650 fix_property_concern_composite_foreign_keys`.
+- This catalog query was a targeted inspection, not a complete schema dump. It does not establish full equivalence between the 15 archived candidates and production, nor does it replace a schema-only backup, disposable full replay, or complete RLS/function/storage audit.
+
+### Follow-up verification required
+
+1. Confirm the configured PostgREST exposed-schema list and verify that `private` is not unintentionally exposed as a client API schema.
+2. Review every authenticated-executable `SECURITY DEFINER` function, including function body, ownership, search path, grants, and role/organization authorization.
+3. Resolve the `is_org_staff` caretaker-role drift against the intended product role matrix; test landlord, property manager, accountant, caretaker, tenant, and cross-organization access using disposable fixtures.
+4. Compare candidate migration DDL with complete production catalog metadata and replay all migrations in a disposable database before promoting any candidate into the executable chain.
