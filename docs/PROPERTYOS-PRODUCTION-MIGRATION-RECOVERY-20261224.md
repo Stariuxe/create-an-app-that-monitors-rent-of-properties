@@ -100,3 +100,8 @@ The newer pilot invitation route in the hardening branch instead calls `provisio
 **Release impact: critical.** The pilot test suite's intended assertions (authenticated users cannot execute either legacy function) are not currently true in production. The safe remediation is to revoke authenticated execution of both legacy functions, implement the service-role-only invited-landlord provisioning RPC with server-side checks of trusted invitation metadata and idempotency, then run disposable integration tests proving invited users can be provisioned and ordinary authenticated users cannot self-provision. Verify no legitimate application flow still depends on the legacy RPC before revoking it.
 
 No production grants, functions, user accounts, or workspace records were changed during this inspection.
+
+
+## Tested remediation branch evidence
+
+The authorization findings are already addressed in the proposed pilot-hardening migration on draft PR #56: it removes caretaker from broad staff authorization, revokes authenticated execution of the legacy self-provisioning wrapper/helper, and creates a trusted invitation-only provisioning RPC granted only to service_role. Draft PR #65 adds disposable PostgreSQL tests on top of that migration. The latest observed PR #65 workflow run 411 passed the disposable payment-guard/concurrency tests, pilot-auth safety tests, npm audit, TypeScript validation, and production build. This is evidence for the proposed branch path only; production remains unchanged and still has the findings above until an approved release and post-release verification.
