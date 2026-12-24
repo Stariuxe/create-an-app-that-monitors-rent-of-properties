@@ -2,8 +2,6 @@ name: PropertyOS browser acceptance tests
 
 on:
   pull_request:
-  push:
-    branches: ["**"]
   workflow_dispatch:
 
 permissions:
