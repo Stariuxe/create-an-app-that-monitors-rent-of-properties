@@ -23,6 +23,16 @@ The following production ledger entries have no authenticated original source fi
 
 Do not recreate these from the current schema or from migration names. Recover them from a trusted Git object, a known-good backup, or an authoritative deployment artifact, then verify their blob hashes and order.
 
+## Byte-comparison results
+
+Three timestamp-renamed recovery candidates were compared directly with their corresponding baseline migration files. Each pair had identical Git blob SHA and identical content in the reviewed branches:
+
+- Production `20261123065118` wellbeing migration ↔ baseline `20261123090000`: blob `7ac19e5125b9ed3c020f818373522fc90ab381a6`.
+- Production `20261123065345` FK-index migration ↔ baseline `20261123091000`: blob `7f0019511b28b7276c17796bb4ec947b421347c3`.
+- Production `20261123065359` property/org FK-index migration ↔ baseline `20261123092000`: blob `3103ce56d8d3f02b5bf486ec5b5409cd14b13cce`.
+
+This proves the SQL content matches for these three pairs, but does not authorize changing the production migration ledger or renaming files in the release chain. The remaining candidate files and the three unrecovered originals still require verification.
+
 ## Required recovery and verification steps
 
 1. Obtain the full ordered production migration ledger and save its version/name list as an auditable artifact.
