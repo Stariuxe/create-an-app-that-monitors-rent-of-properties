@@ -44,6 +44,22 @@ This proves the SQL content matches for these three pairs, but does not authoriz
 7. Run the complete role matrix and payment concurrency tests against the disposable database.
 8. Only after all checks pass, prepare a separate reviewed migration release. Production application and migration execution require explicit owner approval.
 
+## Supabase advisor snapshot (2026-12-25, read-only)
+
+The project security/performance advisor returned these findings:
+
+- **Warning — leaked-password protection disabled.** Enable Supabase Auth's compromised-password protection in the Auth password security settings, then verify it with an isolated signup test. The connected Supabase tools available in this session do not expose this Auth setting, so it has not been changed.
+  - Documentation: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+- **Warning — 13 overlapping permissive RLS policy combinations.** Review the effective OR-combined policy predicates and test each role/table pair. Do not remove or combine policies based on the warning count alone; tenant and staff policies may intentionally provide separate access paths.
+  - Documentation: https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies
+- **Info — `public.pilot_leads` has RLS enabled with no policies.** This normally denies client-role access rather than exposing rows. Confirm table grants remain absent for `anon` and `authenticated`; use only a narrowly authorized server-side path if lead capture requires writes.
+  - Documentation: https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy
+- **Info — 3 unindexed foreign keys** in private subscription tables. Review query plans and workload before adding indexes.
+  - Documentation: https://supabase.com/docs/guides/database/database-linter?lint=0001_unindexed_foreign_keys
+- **Info — 38 unused indexes.** Do not drop them during pilot hardening; low observed usage is not enough evidence that an index is safe to remove.
+
+These findings are not proof of a customer-data breach. The leaked-password setting and RLS policy behavior need follow-up validation. No advisor remediation was applied to production during this review.
+
 ## Current release decision
 
 **Blocked for production database changes.** The source migration chain is incomplete and exact replay/schema equivalence has not been demonstrated. This is a safety gate, not a reason to stop frontend and isolated test work. No production SQL was changed during this review.
