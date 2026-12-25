@@ -36,8 +36,8 @@ export default function UpdatePasswordPage() {
     const {error:updateError}=await createClient().auth.updateUser({password});
     setBusy(false);
     if(updateError){setError(true);setMessage(updateError.message);return;}
-    setMessage("Password updated. Taking you to your landlord workspace…");
-    window.location.replace("/dashboard");
+    setMessage("Password updated. Taking you to your workspace…");
+    window.location.replace("/auth/complete");
   }
 
   return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:24,background:"#102624"}}>
