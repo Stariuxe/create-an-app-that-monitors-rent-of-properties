@@ -44,6 +44,14 @@ This proves the SQL content matches for these three pairs, but does not authoriz
 7. Run the complete role matrix and payment concurrency tests against the disposable database.
 8. Only after all checks pass, prepare a separate reviewed migration release. Production application and migration execution require explicit owner approval.
 
+## Payment visibility finding and existing proposed fix
+
+A read-only query of the live `pg_policies` definitions showed that the current tenant payment SELECT policy checks that `payments.tenant_id` belongs to the signed-in user and the same organization, but it does not verify that `payments.rent_charge_id` belongs to that tenant's lease. A malformed or staff-created mismatched row could therefore be visible in the tenant's payment history.
+
+The existing stacked hardening migration `20261212103000_enforce_atomic_pending_payment_balance.sql` replaces that policy with a tenant → lease → rent charge join and checks the exact `payments.rent_charge_id`. Its disposable SQL fixture contains a deliberately mismatched historical payment and asserts that the tenant cannot see it. The associated payment/auth/database CI suite previously passed on the base test branch (workflow run 51816881899).
+
+This is a strong existing proposed fix, not a production fix: the migration has not been applied to the live project. The production migration provenance gate above still applies before any release. Also confirm the product's intended tenant payment journey before release: this migration revokes direct authenticated payment writes and routes recording through authorized server-side/RPC paths.
+
 ## Supabase advisor snapshot (2026-12-25, read-only)
 
 The project security/performance advisor returned these findings:
