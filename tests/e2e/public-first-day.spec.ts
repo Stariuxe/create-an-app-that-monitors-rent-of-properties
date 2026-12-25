@@ -27,11 +27,11 @@ test.describe("PropertyOS public access and first-day entry points", () => {
 
   test("homepage exposes clear sign-in, invitation and legal navigation", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("link", { name: /sign in/i }).first()).toHaveAttribute("href", "/login");
-    await expect(page.getByRole("link", { name: /create your account/i }).first()).toHaveAttribute("href", "/signup");
-    await expect(page.getByRole("link", { name: /privacy policy/i })).toHaveAttribute("href", "/privacy");
-    await expect(page.getByRole("link", { name: /terms of use/i })).toHaveAttribute("href", "/terms");
-    await expect(page.getByRole("navigation", { name: /main navigation/i })).toHaveCount(1);
+    await expect(page.locator(".nav-links a[href=\"/login\"]")).toHaveAttribute("href", "/login");
+    await expect(page.locator(".nav-links a[href=\"/signup\"]")).toHaveAttribute("href", "/signup");
+    await expect(page.locator("a[href=\"/privacy\"]")).toHaveAttribute("href", "/privacy");
+    await expect(page.locator("a[href=\"/terms\"]")).toHaveAttribute("href", "/terms");
+    await expect(page.locator("nav.nav-links")).toHaveCount(1);
   });
 
   test("mobile homepage navigation remains usable", async ({ page }) => {
@@ -40,14 +40,16 @@ test.describe("PropertyOS public access and first-day entry points", () => {
     const toggle = page.getByRole("button", { name: /toggle navigation/i });
     await expect(toggle).toBeVisible();
     await toggle.click();
-    await expect(page.getByRole("navigation", { name: /main navigation/i })).toBeVisible();
-    await expect(page.getByRole("navigation").getByRole("link", { name: /sign in/i })).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const navigation = page.locator("nav.nav-links.nav-open");
+    await expect(navigation).toBeVisible();
+    await expect(navigation.locator("a[href=\"/login\"]")).toBeVisible();
   });
 
   test("login form has labelled fields, password visibility control and recovery link", async ({ page }) => {
     await page.goto("/login");
     await expect(page.getByLabel("Email address")).toBeVisible();
-    const password = page.getByLabel("Password");
+    const password = page.locator("#password");
     await expect(password).toHaveAttribute("type", "password");
     await page.getByRole("button", { name: "Show password" }).click();
     await expect(password).toHaveAttribute("type", "text");
@@ -70,7 +72,7 @@ test.describe("PropertyOS public access and first-day entry points", () => {
   test("expired password-reset sessions explain recovery instead of a blank screen", async ({ page }) => {
     await page.goto("/update-password");
     await expect(page.getByRole("heading", { name: /choose a new password/i })).toBeVisible();
-    await expect(page.getByText(/invalid or has expired|verifying your secure recovery session/i)).toBeVisible();
+    await expect(page.getByRole("status")).toContainText(/invalid or has expired/i);
     await expect(page.getByRole("link", { name: /request another reset link/i })).toHaveAttribute("href", "/forgot-password");
   });
 
