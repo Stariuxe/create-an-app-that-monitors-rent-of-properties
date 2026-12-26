@@ -71,3 +71,17 @@ These findings are not proof of a customer-data breach. The leaked-password sett
 ## Current release decision
 
 **Blocked for production database changes.** The source migration chain is incomplete and exact replay/schema equivalence has not been demonstrated. This is a safety gate, not a reason to stop frontend and isolated test work. No production SQL was changed during this review.
+
+
+## Read-only production recheck — 2026-12-26
+
+The connected production project was rechecked without changing database objects, Auth settings, customer rows, secrets, payment settings, or the migration ledger.
+
+- The live migration ledger still contains **35 applied versions**. The three original source files listed above remain unrecovered; the current schema's composite foreign keys do not authenticate the missing corrective migration's original SQL.
+- The live policy catalog still contains the self-service organization INSERT policy, creator self-membership INSERT policy, broad `Staff manage payments` policy, tenant pending-payment INSERT policy, and tenant payment SELECT policy that does not bind the payment row to the exact rent charge on the tenant's lease. The proposed hardening migration removes/replaces these named policies and revokes the corresponding direct writes.
+- `public.pilot_leads` has no SELECT or INSERT table privilege for either `anon` or `authenticated`. This is consistent with keeping the table inaccessible to client roles while RLS has no policies.
+- The `anon` role has no USAGE on the `private` schema. `authenticated` has schema USAGE, but no direct SELECT privilege on `private.organization_subscriptions` or `private.subscription_payments`. This does not verify the PostgREST exposed-schema configuration or the authorization of every callable private function.
+- Supabase reports **zero critical-severity findings** and no health lints. The warning-level findings remain: leaked-password protection disabled and 13 multiple-permissive-policy combinations. The latter include separate staff and tenant policy paths and must be validated as effective OR-combined access, not blindly deleted.
+- GitHub Actions rechecks passed for PR #56's validation/build and PR #70's authenticated payment-concurrency guard plus validation/build. Vercel preview checks for both commits report success. These are branch/preview results, not proof that hosted Supabase Auth, RLS, email delivery, or live payment callbacks have passed.
+
+No production changes were made. The migration provenance and hosted authorization gates remain open; do not merge or apply the hardening migration until the complete ordered source chain is recovered or an approved, verified schema-baseline strategy is adopted and replayed in an isolated environment.
