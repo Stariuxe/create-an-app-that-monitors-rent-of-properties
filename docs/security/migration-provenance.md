@@ -85,3 +85,14 @@ The connected production project was rechecked without changing database objects
 - GitHub Actions rechecks passed for PR #56's validation/build and PR #70's authenticated payment-concurrency guard plus validation/build. Vercel preview checks for both commits report success. These are branch/preview results, not proof that hosted Supabase Auth, RLS, email delivery, or live payment callbacks have passed.
 
 No production changes were made. The migration provenance and hosted authorization gates remain open; do not merge or apply the hardening migration until the complete ordered source chain is recovered or an approved, verified schema-baseline strategy is adopted and replayed in an isolated environment.
+
+
+### Property-concern composite-key spot check — 2026-12-26
+
+A read-only catalog query confirmed the live `public.property_concerns` table currently has these organization-scoped foreign keys:
+
+- `property_concerns_property_org_fk`: `(property_id, organization_id)` → `properties(id, organization_id)`.
+- `property_concerns_unit_org_fk`: `(unit_id, organization_id)` → `units(id, organization_id)`.
+- `property_concerns_tenant_org_fk`: `(tenant_id, organization_id)` → `tenants(id, organization_id)`.
+
+The archived `20261123072635__20261123100000_workspace_activity_payment_instructions_and_concerns.sql` candidate also declares these three constraints. This corroborates the current schema effect for the property-concern table, but does not recover or authenticate the separate missing `20261123072650_fix_property_concern_composite_foreign_keys.sql` source. The other objects and effects of that missing migration remain unknown; do not omit or fabricate its original source on the basis of this spot check.
