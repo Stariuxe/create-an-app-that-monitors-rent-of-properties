@@ -7,6 +7,33 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/pending-payment-bootstrap.s
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212103000_enforce_atomic_pending_payment_balance.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/pending-payment-assertions.sql
 
+# The hardening migration intentionally revokes direct client payment writes
+# in the product. Re-enable only the minimum tenant claim policy in this
+# disposable test database so the trigger itself can be exercised as
+# authenticated; this policy is never applied to hosted Supabase.
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+grant insert on public.payments to authenticated;
+create policy "Disposable test tenant pending claims"
+on public.payments for insert to authenticated
+with check (
+  status = 'pending'
+  and recorded_by is null
+  and paid_at is null
+  and exists (
+    select 1
+    from public.tenants t
+    join public.leases l
+      on l.tenant_id = t.id and l.organization_id = t.organization_id
+    join public.rent_charges rc
+      on rc.lease_id = l.id and rc.organization_id = l.organization_id
+    where t.id = payments.tenant_id
+      and t.organization_id = payments.organization_id
+      and t.auth_user_id = (select auth.uid())
+      and rc.id = payments.rent_charge_id
+  )
+);
+SQL
+
 # Two separate authenticated tenant sessions race to claim 600 against the
 # same 1,000 balance. The row lock must serialize them so exactly one commits.
 claim_sql() {
