@@ -19,6 +19,9 @@ function json(status: number, body: Record<string, unknown>) {
 }
 
 export async function POST(request: NextRequest) {
+  if (process.env.VERCEL_ENV === "preview") {
+    return json(503, { error: "PayPal webhook processing is disabled in Preview until it has an isolated non-production Supabase backend." });
+  }
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > 32768) return json(413, { error: "Payload too large." });
 
