@@ -46,7 +46,7 @@ end $$;
 
 -- One Auth identity must never be linked to two tenant rows, including across
 -- organizations. The partial unique index still permits unlinked tenants.
-do $
+do $$
 begin
   begin
     insert into public.tenants (id, organization_id, auth_user_id)
@@ -68,7 +68,7 @@ begin
   ) then
     raise exception 'Expected the tenant Auth identity unique index to exist';
   end if;
-end $;
+end $$;
 
 -- Exercise the trigger as separate Supabase JWT roles.
 set role authenticated;
