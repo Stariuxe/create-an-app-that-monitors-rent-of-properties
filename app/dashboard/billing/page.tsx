@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getPayPalPlan } from "@/lib/payments/paypal";
+import { getPayPalPlan, type PayPalPlanDetails } from "@/lib/payments/paypal";
 import SubscriptionCheckout from "@/components/subscription-checkout";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export default async function BillingPage() {
     supabase.rpc("get_organization_subscription", { p_organization_id: membership.organization_id }),
   ]);
   const founderPlan = Array.isArray(plans) ? plans.find((plan: { code?: string }) => plan.code === "founder") : null;
-  let paypalPlan = null;
+  let paypalPlan: PayPalPlanDetails | null = null;
   const paypalPlanId = process.env.PAYPAL_PLAN_ID_FOUNDER?.trim();
   if (paypalPlanId && process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
     try { paypalPlan = await getPayPalPlan(paypalPlanId); } catch { paypalPlan = null; }
