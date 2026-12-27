@@ -203,8 +203,9 @@ begin
     and (paypal_subscription_id = p_paypal_subscription_id or paypal_subscription_id is null)
   for update;
   if not found then return 'unmatched'; end if;
-  if v_checkout.status = 'active' then return 'duplicate'; end if;
-  if v_checkout.status not in ('creating','approval_pending','approved') then return 'not_pending'; end if;
+  -- Each webhook event is deduplicated by event_id. Reprocessing a failed
+  -- delivery is safe, and later successful sale events must extend renewals.
+  if v_checkout.status not in ('creating','approval_pending','approved','active','past_due','reconciliation_required') then return 'not_pending'; end if;
   if p_currency_code is distinct from v_checkout.currency_code
      or p_paid_amount is distinct from v_checkout.expected_amount
      or p_period_start is null or p_period_end is null
