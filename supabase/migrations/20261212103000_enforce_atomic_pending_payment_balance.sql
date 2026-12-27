@@ -3,6 +3,14 @@
 -- This migration is intentionally delivered in the safety PR branch; it is not
 -- applied to the production Supabase project by this commit.
 
+-- A verified Auth identity may belong to only one tenant row across all
+-- organizations. This closes the race where simultaneous invitation/linking
+-- requests could attach one login to two tenants. NULL remains valid for
+-- tenants who have not been invited or linked yet.
+create unique index if not exists tenants_auth_user_id_unique
+  on public.tenants (auth_user_id)
+  where auth_user_id is not null;
+
 create or replace function private.is_org_staff(target_org uuid)
 returns boolean
 language sql
