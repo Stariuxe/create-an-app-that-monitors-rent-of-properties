@@ -44,6 +44,32 @@ begin
   end;
 end $$;
 
+-- One Auth identity must never be linked to two tenant rows, including across
+-- organizations. The partial unique index still permits unlinked tenants.
+do $
+begin
+  begin
+    insert into public.tenants (id, organization_id, auth_user_id)
+    values (
+      '00000000-0000-0000-0000-000000000024',
+      '00000000-0000-0000-0000-000000000099',
+      '00000000-0000-0000-0000-000000000003'
+    );
+    raise exception 'Expected one Auth user to be limited to one tenant row';
+  exception when unique_violation then
+    null;
+  end;
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and tablename = 'tenants'
+      and indexname = 'tenants_auth_user_id_unique'
+      and indexdef ilike '%UNIQUE%'
+  ) then
+    raise exception 'Expected the tenant Auth identity unique index to exist';
+  end if;
+end $;
+
 -- Exercise the trigger as separate Supabase JWT roles.
 set role authenticated;
 set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000003"}';
