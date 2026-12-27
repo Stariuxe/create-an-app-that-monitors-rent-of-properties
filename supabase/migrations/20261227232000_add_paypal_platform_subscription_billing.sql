@@ -38,6 +38,10 @@ create table if not exists private.paypal_subscription_checkouts (
 create index if not exists paypal_subscription_checkouts_org_created_idx
   on private.paypal_subscription_checkouts (organization_id, created_at desc);
 
+create unique index if not exists paypal_one_open_checkout_per_org_uidx
+  on private.paypal_subscription_checkouts (organization_id)
+  where status in ('creating','approval_pending','approved');
+
 create table if not exists private.paypal_webhook_events (
   event_id text primary key,
   event_type text not null,
@@ -49,6 +53,9 @@ create table if not exists private.paypal_webhook_events (
   processed_at timestamptz
 );
 
+alter table private.subscription_plans enable row level security;
+alter table private.organization_subscriptions enable row level security;
+alter table private.subscription_payments enable row level security;
 alter table private.paypal_subscription_checkouts enable row level security;
 alter table private.paypal_webhook_events enable row level security;
 revoke all on table private.paypal_subscription_checkouts, private.paypal_webhook_events
@@ -88,6 +95,14 @@ begin
       and m.role in ('landlord'::public.app_role, 'property_manager'::public.app_role, 'accountant'::public.app_role)
   ) then
     raise exception 'Workspace billing permission denied' using errcode = '42501';
+  end if;
+  if exists (
+    select 1 from private.organization_subscriptions s
+    where s.organization_id = p_organization_id
+      and s.status = 'active'
+      and s.current_period_end > now()
+  ) then
+    raise exception 'Workspace already has an active subscription' using errcode = '23505';
   end if;
   if not exists (
     select 1 from private.subscription_plans p
@@ -185,11 +200,11 @@ begin
   select * into v_checkout
   from private.paypal_subscription_checkouts
   where custom_id = p_custom_id
-    and paypal_subscription_id = p_paypal_subscription_id
+    and (paypal_subscription_id = p_paypal_subscription_id or paypal_subscription_id is null)
   for update;
   if not found then return 'unmatched'; end if;
   if v_checkout.status = 'active' then return 'duplicate'; end if;
-  if v_checkout.status not in ('approval_pending','approved') then return 'not_pending'; end if;
+  if v_checkout.status not in ('creating','approval_pending','approved') then return 'not_pending'; end if;
   if p_currency_code is distinct from v_checkout.currency_code
      or p_paid_amount is distinct from v_checkout.expected_amount
      or p_period_start is null or p_period_end is null
@@ -220,7 +235,8 @@ begin
       billing_amount = excluded.billing_amount;
 
   update private.paypal_subscription_checkouts
-  set status = 'active',
+  set paypal_subscription_id = p_paypal_subscription_id,
+      status = 'active',
       payer_email = coalesce(p_payer_email, payer_email),
       updated_at = now()
   where custom_id = p_custom_id;
