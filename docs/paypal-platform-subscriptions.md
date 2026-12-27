@@ -44,7 +44,7 @@ PayPal's developer subscription REST integration documentation currently describ
 ## Safety and release gates
 
 - Use a dedicated PropertyOS PayPal app and sandbox credentials first.
-- Preview checkout is disabled until Preview uses an isolated non-production Supabase backend.
+- Preview checkout and webhook writes are disabled until Preview uses an isolated non-production Supabase backend.
 - No live database migration is applied by this branch.
 - The migration is additive and must be replayed in a disposable database after the complete original migration chain is recovered.
 - The existing M-Pesa tenant rent payment flow remains separate and unchanged.
