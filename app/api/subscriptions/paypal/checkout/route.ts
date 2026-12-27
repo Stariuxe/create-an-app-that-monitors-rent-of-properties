@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
         cancelUrl: new URL("/dashboard/billing?paypal=cancel", origin).toString(),
       });
     } catch (providerError) {
-      await admin.rpc("fail_paypal_subscription_checkout", { p_custom_id: customId });
+      await admin.rpc("mark_paypal_subscription_checkout_reconciliation", { p_custom_id: customId });
       throw providerError;
     }
 
@@ -114,9 +114,9 @@ export async function POST(request: NextRequest) {
 
     return json(200, { approvalUrl: subscription.approvalUrl });
   } catch (error) {
-    if (customId) await admin.rpc("fail_paypal_subscription_checkout", { p_custom_id: customId });
+    if (customId) await admin.rpc("mark_paypal_subscription_checkout_reconciliation", { p_custom_id: customId });
     const message = error instanceof Error ? error.message : "paypal_checkout_error";
     console.error("PropertyOS PayPal checkout failed:", message.slice(0, 160));
-    return json(503, { error: "PayPal could not start checkout. No subscription access has been granted." });
+    return json(503, { error: "PayPal did not return a confirmed checkout result. PropertyOS has held the request for reconciliation; do not retry yet." });
   }
 }
