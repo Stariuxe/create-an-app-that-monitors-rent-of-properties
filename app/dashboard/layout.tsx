@@ -28,6 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ] : []),
     { label: "Portfolio intelligence", href: "/dashboard/portfolio", icon: "⌁" },
     { label: "Wellbeing & repairs", href: "/dashboard/wellbeing", icon: "⌂" },
+    ...(role ? [{ label: "Subscription & billing", href: "/dashboard/billing", icon: "＄" }] : []),
     { label: "Settings", href: "/dashboard/settings", icon: "⚙" },
   ];
   return (
