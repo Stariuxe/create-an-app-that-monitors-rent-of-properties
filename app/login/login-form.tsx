@@ -21,6 +21,9 @@ function authErrorMessage(code: string | null) {
   if (code === "tenant_link_unavailable") {
     return "We could not verify your tenant account link. Please try again or contact your property manager.";
   }
+  if (code === "invitation_required") {
+    return "This account does not yet have a PropertyOS workspace invitation. Contact Stariuxe or your property manager to arrange secure pilot access.";
+  }
   return "";
 }
 

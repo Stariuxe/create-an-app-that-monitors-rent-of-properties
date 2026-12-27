@@ -3,9 +3,24 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const path = request.nextUrl.pathname;
+
+  // Vercel Preview currently shares the production Supabase project and
+  // service-role secret. Keep every preview route read/write isolated until a
+  // dedicated test Supabase project is configured.
+  if (process.env.VERCEL_ENV === "preview") {
+    if (path === "/preview-disabled") return response;
+    if (path.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Preview API access is disabled until an isolated test database is configured." },
+        { status: 503, headers: { "Cache-Control": "private, no-store, max-age=0" } }
+      );
+    }
+    return NextResponse.rewrite(new URL("/preview-disabled", request.url));
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const path = request.nextUrl.pathname;
   const isProtected =
     path.startsWith("/dashboard") ||
     path.startsWith("/business-tools") ||
@@ -59,5 +74,5 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   runtime: "nodejs",
-  matcher: ["/dashboard/:path*", "/business-tools/:path*", "/tenant-portal/:path*", "/login"],
+  matcher: ["/((?!_next/|favicon.ico|robots.txt|sitemap.xml).*)"],
 };
