@@ -25,6 +25,10 @@ create table private.subscription_payments (
   id uuid primary key default gen_random_uuid()
 );
 
+grant all on table private.subscription_plans,
+  private.organization_subscriptions, private.subscription_payments
+  to service_role;
+
 insert into auth.users (id, email, invited_at, raw_user_meta_data, raw_app_meta_data)
 values ('00000000-0000-0000-0000-000000000031', 'paypal-owner@example.test', now(), '{}', '{}');
 
