@@ -29,7 +29,7 @@ create table if not exists private.paypal_subscription_checkouts (
   currency_code text not null check (currency_code ~ '^[A-Z]{3}$'),
   paypal_subscription_id text unique,
   status text not null default 'creating'
-    check (status in ('creating','approval_pending','approved','active','failed','cancelled','expired','past_due')),
+    check (status in ('creating','approval_pending','approved','active','failed','cancelled','expired','past_due','reconciliation_required')),
   payer_email text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -40,7 +40,7 @@ create index if not exists paypal_subscription_checkouts_org_created_idx
 
 create unique index if not exists paypal_one_open_checkout_per_org_uidx
   on private.paypal_subscription_checkouts (organization_id)
-  where status in ('creating','approval_pending','approved');
+  where status in ('creating','approval_pending','approved','reconciliation_required');
 
 create table if not exists private.paypal_webhook_events (
   event_id text primary key,
@@ -295,6 +295,23 @@ begin
 end;
 $function$;
 
+create or replace function public.mark_paypal_subscription_checkout_reconciliation(p_custom_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if coalesce((select auth.jwt() ->> 'role'), '') is distinct from 'service_role' then
+    raise exception 'Service role required' using errcode = '42501';
+  end if;
+  update private.paypal_subscription_checkouts
+  set status = 'reconciliation_required', updated_at = now()
+  where custom_id = p_custom_id and status = 'creating';
+  return found;
+end;
+$function$;
+
 create or replace function public.fail_paypal_subscription_checkout(p_custom_id uuid)
 returns boolean
 language plpgsql
@@ -319,6 +336,7 @@ revoke all on function public.complete_paypal_subscription_payment(uuid,text,tex
 revoke all on function public.update_paypal_subscription_status(text,text) from public, anon, authenticated;
 revoke all on function public.finish_paypal_webhook_event(text,text) from public, anon, authenticated;
 revoke all on function public.fail_paypal_subscription_checkout(uuid) from public, anon, authenticated;
+revoke all on function public.mark_paypal_subscription_checkout_reconciliation(uuid) from public, anon, authenticated;
 
 grant execute on function public.create_paypal_subscription_checkout(uuid,uuid,uuid,text,text,numeric,text) to service_role;
 grant execute on function public.attach_paypal_subscription_checkout(uuid,text) to service_role;
@@ -327,3 +345,4 @@ grant execute on function public.complete_paypal_subscription_payment(uuid,text,
 grant execute on function public.update_paypal_subscription_status(text,text) to service_role;
 grant execute on function public.finish_paypal_webhook_event(text,text) to service_role;
 grant execute on function public.fail_paypal_subscription_checkout(uuid) to service_role;
+grant execute on function public.mark_paypal_subscription_checkout_reconciliation(uuid) to service_role;
