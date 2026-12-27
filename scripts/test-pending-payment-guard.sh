@@ -55,4 +55,11 @@ if [[ "$pending_total" != "600" ]]; then
   exit 1
 fi
 
-echo "Concurrent payment claims passed: one 600 claim accepted, the other rejected."
+
+echo "Existing pending-payment and concurrency tests passed."
+
+# Validate PayPal subscription billing in the same disposable PostgreSQL
+# container. This never connects to the hosted Supabase project.
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/paypal-subscription-bootstrap.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261227232000_add_paypal_platform_subscription_billing.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/paypal-subscription-assertions.sql
