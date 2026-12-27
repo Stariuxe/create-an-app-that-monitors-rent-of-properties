@@ -92,10 +92,10 @@ export async function POST(request: NextRequest) {
     let subscription: { id: string; approvalUrl: string };
     try {
       subscription = await createPayPalSubscription({
-      planId: plan.id,
-      customId,
-      email: user.email,
-      returnUrl: new URL("/dashboard/billing?paypal=return", origin).toString(),
+        planId: plan.id,
+        customId,
+        email: user.email,
+        returnUrl: new URL("/dashboard/billing?paypal=return", origin).toString(),
         cancelUrl: new URL("/dashboard/billing?paypal=cancel", origin).toString(),
       });
     } catch (providerError) {
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     });
     if (attachError || attached !== true) {
       console.error("PropertyOS PayPal subscription attachment failed:", attachError?.code ?? "not_attached");
-      return json(202, { error: "PayPal created a subscription request, but PropertyOS is reconciling it. Do not start another checkout yet." });
+      return json(200, { approvalUrl: subscription.approvalUrl, reconciliationPending: true });
     }
 
     return json(200, { approvalUrl: subscription.approvalUrl });
