@@ -143,7 +143,7 @@ export async function createPayPalSubscription(input: {
         subscriber: { email_address: input.email },
         application_context: {
           brand_name: "PropertyOS AI",
-          locale: "en-KE",
+          locale: "en-GB",
           shipping_preference: "NO_SHIPPING",
           user_action: "SUBSCRIBE_NOW",
           return_url: input.returnUrl,
