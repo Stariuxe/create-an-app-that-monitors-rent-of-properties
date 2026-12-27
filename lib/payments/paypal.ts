@@ -15,6 +15,7 @@ export type PayPalPlanDetails = {
   currencyCode: string;
   intervalUnit: string;
   intervalCount: number;
+  totalCycles: number;
 };
 
 type PayPalLink = { href?: string; rel?: string; method?: string };
@@ -96,6 +97,7 @@ export async function getPayPalPlan(planId: string): Promise<PayPalPlanDetails> 
     billing_cycles?: Array<{
       tenure_type?: string;
       frequency?: { interval_unit?: string; interval_count?: number };
+      total_cycles?: number;
       pricing_scheme?: { fixed_price?: { value?: string; currency_code?: string } };
     }>;
   }>("/v1/billing/plans/" + encodeURIComponent(planId), { method: "GET" });
@@ -104,12 +106,14 @@ export async function getPayPalPlan(planId: string): Promise<PayPalPlanDetails> 
   const price = regular?.pricing_scheme?.fixed_price;
   const intervalUnit = regular?.frequency?.interval_unit;
   const intervalCount = regular?.frequency?.interval_count;
+  const totalCycles = regular?.total_cycles;
   if (
     plan.status !== "ACTIVE" ||
     !price?.value ||
     !price.currency_code ||
     !intervalUnit ||
     !Number.isInteger(intervalCount) ||
+    totalCycles !== 0 ||
     Number(price.value) <= 0
   ) {
     throw new Error("PayPal plan is not active or has no valid recurring price");
@@ -122,6 +126,7 @@ export async function getPayPalPlan(planId: string): Promise<PayPalPlanDetails> 
     currencyCode: price.currency_code,
     intervalUnit,
     intervalCount: intervalCount as number,
+    totalCycles: totalCycles as number,
   };
 }
 
