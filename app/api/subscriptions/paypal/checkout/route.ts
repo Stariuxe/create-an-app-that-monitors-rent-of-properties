@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
+  let customId: string | null = null;
   try {
     const [plan, catalog] = await Promise.all([
       getPayPalPlan(planId),
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
       return json(409, { error: "The configured PayPal plan must bill every one month." });
     }
 
-    const customId = randomUUID();
+    customId = randomUUID();
     const { error: recordError } = await admin.rpc("create_paypal_subscription_checkout", {
       p_custom_id: customId,
       p_organization_id: organizationId,
@@ -88,13 +89,19 @@ export async function POST(request: NextRequest) {
     }
 
     const origin = request.nextUrl.origin;
-    const subscription = await createPayPalSubscription({
+    let subscription: { id: string; approvalUrl: string };
+    try {
+      subscription = await createPayPalSubscription({
       planId: plan.id,
       customId,
       email: user.email,
       returnUrl: new URL("/dashboard/billing?paypal=return", origin).toString(),
-      cancelUrl: new URL("/dashboard/billing?paypal=cancel", origin).toString(),
-    });
+        cancelUrl: new URL("/dashboard/billing?paypal=cancel", origin).toString(),
+      });
+    } catch (providerError) {
+      await admin.rpc("fail_paypal_subscription_checkout", { p_custom_id: customId });
+      throw providerError;
+    }
 
     const { data: attached, error: attachError } = await admin.rpc("attach_paypal_subscription_checkout", {
       p_custom_id: customId,
@@ -107,6 +114,7 @@ export async function POST(request: NextRequest) {
 
     return json(200, { approvalUrl: subscription.approvalUrl });
   } catch (error) {
+    if (customId) await admin.rpc("fail_paypal_subscription_checkout", { p_custom_id: customId });
     const message = error instanceof Error ? error.message : "paypal_checkout_error";
     console.error("PropertyOS PayPal checkout failed:", message.slice(0, 160));
     return json(503, { error: "PayPal could not start checkout. No subscription access has been granted." });
