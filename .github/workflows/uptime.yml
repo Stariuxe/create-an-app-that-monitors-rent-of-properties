@@ -34,6 +34,7 @@ jobs:
           test -s /tmp/home.html
 
       - name: Check application health endpoint
+        if: always()
         env:
           SITE_URL: https://propertyosai.cc.cd
         run: |
