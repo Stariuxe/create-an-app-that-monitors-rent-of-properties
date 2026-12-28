@@ -71,7 +71,7 @@ The 15 files stored under `supabase/recovery_candidates/` were fetched from the 
 |---|---|---:|---|
 | Secure pilot leads | `feat/secure-pilot-lead-capture` | 1 | Exact match |
 | Portfolio records, payment methods, FK indexes | `feature/portfolio-intelligence` | 3 | Exact matches |
-| Wellbeing, concerns, workspace activity, payment instructions and cheque support | `feature/category-logs-payments-concerns` | 8 | Exact matches |
+| Wellbeing, concerns, workspace activity, payment instructions and cheque support | `feature/category-logs-payments-concerns` | 9 | Exact matches |
 | Subscription billing foundation and checkout | `feat/propertyos-subscription-mpesa-foundation` | 2 | Exact matches |
 
 **Interpretation:** this proves the archive copies match the identified GitHub source-branch files. It does **not** prove those candidate files are byte-for-byte identical to the SQL originally applied to production, because the candidate timestamps differ from the production ledger timestamps and the original deployment artifacts are unavailable. The three missing applied sources remain unresolved:
