@@ -61,3 +61,22 @@ The candidate workspace-activity migration contains composite foreign-key declar
 ## Release status
 
 **Migration recovery is improved but not complete.** The candidate sources above substantially reduce the missing-file set, but timestamp differences and the three unresolved entries prevent a clean-replay claim. Production remains unchanged and PropertyOS must not accept real tenant data or live payments until the full replay, authorization, payment, backup/restore, and operational tests pass.
+
+
+## Independent candidate-copy verification — 2026-12-28
+
+The 15 files stored under `supabase/recovery_candidates/` were fetched from the archive branch and compared byte-for-byte with the corresponding original migration files on their identified source branches. All 15 comparisons returned exact content equality:
+
+| Candidate group | Source branch | Files checked | Result |
+|---|---|---:|---|
+| Secure pilot leads | `feat/secure-pilot-lead-capture` | 1 | Exact match |
+| Portfolio records, payment methods, FK indexes | `feature/portfolio-intelligence` | 3 | Exact matches |
+| Wellbeing, concerns, workspace activity, payment instructions and cheque support | `feature/category-logs-payments-concerns` | 8 | Exact matches |
+| Subscription billing foundation and checkout | `feat/propertyos-subscription-mpesa-foundation` | 2 | Exact matches |
+
+**Interpretation:** this proves the archive copies match the identified GitHub source-branch files. It does **not** prove those candidate files are byte-for-byte identical to the SQL originally applied to production, because the candidate timestamps differ from the production ledger timestamps and the original deployment artifacts are unavailable. The three missing applied sources remain unresolved:
+- `20261123070653_add_private_identity_verification_requests.sql`
+- `20261123072650_fix_property_concern_composite_foreign_keys.sql`
+- `20261123073820_remove_identity_verification_requests.sql`
+
+No candidate was moved into `supabase/migrations/`; no timestamps were rewritten; no production migration ledger or database object was changed. A full empty-database replay and production schema comparison remain mandatory.
