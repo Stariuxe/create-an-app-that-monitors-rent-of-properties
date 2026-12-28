@@ -121,7 +121,7 @@ export default function Home() {
       </section>
 
       <section className="faq-section" id="faq"><div className="faq-intro"><div className="section-index">[ GOOD TO KNOW ]</div><h2>Questions,<br /><em>considered.</em></h2><p>A few things to know as we prepare the first release.</p></div><div className="faq-list">{[
-        ["Is PropertyOS AI available now?","PropertyOS AI is in development and preparing for an early pilot. Join the interest list to hear when applications open."],
+        ["Is PropertyOS AI available now?","PropertyOS AI is preparing an invitation-only landlord pilot. Use any Request pilot access link on this page to email our team and request a pilot conversation. Access is granted only after the team verifies an invitation."],
         ["Who is it designed for?","The first release is being shaped for individual landlords, property managers and owners of residential rental portfolios."],
         ["Can tenants pay rent through the platform?","A tenant payment portal and payment integrations are planned. They should not be treated as live until released and tested."],
         ["Does it send automatic rent reminders?","Automated reminders are part of the planned product direction. Availability will be confirmed when the feature is ready."],

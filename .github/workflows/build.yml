@@ -21,6 +21,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Verify invitation-only public entry
+        run: node --test tests/invitation-only-entry.test.mjs
       - name: TypeScript validation
         run: npm run lint
       - name: Production build
